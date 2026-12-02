@@ -1,0 +1,11 @@
+**/bin/
+**/obj/
+.git/
+.github/
+.env
+.env.*
+backups/
+tests/
+Vinay-Custom-Claude-Plugin/
+**/*.user
+.vs/

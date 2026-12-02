@@ -1,0 +1,91 @@
+name: Bug report
+description: Something in shipkit behaves wrongly — a bad answer, a skill that didn't load, a wrong route
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting. The two things that help most: **what you typed** and **what you expected instead**.
+
+        Found a security problem? Don't file it here — see [SECURITY.md](../blob/master/SECURITY.md).
+
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened
+      description: What did shipkit actually do?
+      placeholder: I asked it to review my branch and it started planning a new feature instead.
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected instead
+    validations:
+      required: true
+
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Steps to reproduce
+      description: |
+        Include the **exact words you typed**. Routing bugs are almost impossible to fix without them.
+      value: |
+        1. Ran `/shipkit:work`
+        2. Typed: "..."
+        3. Saw: ...
+    validations:
+      required: true
+
+  - type: input
+    id: version
+    attributes:
+      label: shipkit version
+      description: From `plugins/shipkit/.claude-plugin/plugin.json`, or `/plugin` in Claude Code.
+      placeholder: "0.24.0"
+    validations:
+      required: true
+
+  - type: dropdown
+    id: area
+    attributes:
+      label: Which part?
+      options:
+        - A skill gave wrong or outdated guidance
+        - The wrong skill was chosen (routing)
+        - A skill or agent didn't load at all
+        - An agent (reviewer, planner, implementer, tester...)
+        - A hook blocked or allowed something incorrectly
+        - Docs are wrong
+        - Not sure
+    validations:
+      required: true
+
+  - type: input
+    id: skill-name
+    attributes:
+      label: Which skill or agent?
+      placeholder: "shipkit:debug, or db-reviewer"
+
+  - type: textarea
+    id: environment
+    attributes:
+      label: Environment
+      value: |
+        - OS:
+        - Claude Code version:
+        - Project type (React / Next / Node / .NET / Python / other):
+
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Before submitting
+      options:
+        - label: I restarted Claude Code and it still happens (the plugin loads from a cached copy)
+          required: true
+        - label: I searched existing issues for this
+          required: true
+        - label: There are no secrets, tokens, or client data in what I've pasted above
+          required: true

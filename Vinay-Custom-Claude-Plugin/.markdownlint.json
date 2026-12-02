@@ -1,0 +1,10 @@
+{
+  "//": "shipkit docs use a compact house style: '### Section' directly above its bullet list, and Keep-a-Changelog repeats section names (Added/Changed/Fixed) per version. These rules fight that legitimate format, so they're disabled repo-wide. Everything else stays on.",
+  "default": true,
+  "MD022": false,
+  "MD024": false,
+  "MD032": false,
+  "MD013": false,
+  "MD033": false,
+  "MD060": false
+}

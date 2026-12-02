@@ -1,0 +1,175 @@
+# Grant or revoke read-only access to this repo from the GitHub UI — useful when you're not at
+# your machine (phone, someone else's laptop).
+#
+# ─────────────────────────────────────────────────────────────────────────────────────────────
+# BEFORE THIS WORKS, read this:
+#
+# The automatic GITHUB_TOKEN cannot manage collaborators. This workflow needs a Personal Access
+# Token stored as the repo secret ACCESS_PAT:
+#
+#   1. github.com/settings/personal-access-tokens/new  (fine-grained)
+#   2. Repository access: ONLY this repository
+#   3. Permissions -> Repository -> Administration: Read and write
+#   4. Set the SHORTEST expiry you can live with — this token can change repo settings
+#   5. Save it as: Settings -> Secrets and variables -> Actions -> New secret -> ACCESS_PAT
+#
+# THE TRADEOFF: that token is more powerful than this one job needs, and it lives in your repo
+# settings until it expires. If you are at your own machine, `./scripts/access.sh grant <user>`
+# does the same thing with no stored token. Prefer the script; use this when you're away.
+#
+# Without ACCESS_PAT set, this workflow fails on purpose with a clear message.
+# ─────────────────────────────────────────────────────────────────────────────────────────────
+
+name: Manage access
+
+on:
+  workflow_dispatch:
+    inputs:
+      action:
+        description: "What to do"
+        required: true
+        type: choice
+        options: [list, grant, revoke]
+        default: list
+      username:
+        description: "GitHub username (leave blank for 'list')"
+        required: false
+        type: string
+
+permissions: {}
+
+concurrency:
+  group: manage-access
+  cancel-in-progress: false
+
+jobs:
+  manage:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check the token is configured
+        if: inputs.action != 'list'
+        env:
+          PAT: ${{ secrets.ACCESS_PAT }}
+        run: |
+          if [ -z "$PAT" ]; then
+            echo "::error::ACCESS_PAT secret is not set. See the comments at the top of this workflow file."
+            echo "Alternative that needs no token: ./scripts/access.sh grant <username>"
+            exit 1
+          fi
+
+      - name: Validate input
+        if: inputs.action != 'list'
+        env:
+          USERNAME: ${{ inputs.username }}
+        run: |
+          if [ -z "$USERNAME" ]; then
+            echo "::error::A username is required for '${{ inputs.action }}'."
+            exit 1
+          fi
+          # Reject anything that isn't a plausible GitHub username, so it can't be used to smuggle
+          # shell metacharacters into a later command
+          if ! printf '%s' "$USERNAME" | grep -qE '^[A-Za-z0-9](-?[A-Za-z0-9]){0,38}$'; then
+            echo "::error::'$USERNAME' is not a valid GitHub username."
+            exit 1
+          fi
+
+      - name: List who has access
+        if: inputs.action == 'list'
+        env:
+          GH_TOKEN: ${{ secrets.ACCESS_PAT || github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          {
+            echo "### Access to \`$REPO\`"
+            echo
+            echo "**Accepted collaborators**"
+            gh api "repos/$REPO/collaborators" --jq '.[] | "- `\(.login)` — \(.role_name)"' 2>/dev/null || echo "- (none, or the token lacks permission to read this)"
+            echo
+            echo "**Pending invitations**"
+            inv=$(gh api "repos/$REPO/invitations" --jq '.[] | "- `\(.invitee.login)` — \(.permissions) (sent \(.created_at[0:10]))"' 2>/dev/null || true)
+            [ -n "$inv" ] && echo "$inv" || echo "- (none)"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Grant read-only access
+        if: inputs.action == 'grant'
+        env:
+          GH_TOKEN: ${{ secrets.ACCESS_PAT }}
+          REPO: ${{ github.repository }}
+          USERNAME: ${{ inputs.username }}
+        run: |
+          if ! gh api "users/$USERNAME" >/dev/null 2>&1; then
+            echo "::error::No such GitHub user: $USERNAME"
+            exit 1
+          fi
+
+          # 'pull' is the API's name for read access. Never 'push' — that would allow direct commits.
+          gh api -X PUT "repos/$REPO/collaborators/$USERNAME" -f permission=pull >/dev/null
+
+          # Read it back — the API accepts 'pull' but reports 'read', so a blind write is not proof.
+          # The invitations list is eventually consistent, so retry briefly before concluding anything.
+          actual=""
+          for _ in 1 2 3 4 5; do
+            actual=$(gh api "repos/$REPO/invitations" --jq ".[] | select(.invitee.login==\"$USERNAME\") | .permissions" 2>/dev/null || true)
+            [ -n "$actual" ] && break
+            sleep 2
+          done
+
+          # No pending invite found? They may already be an accepted collaborator.
+          if [ -z "$actual" ]; then
+            actual=$(gh api "repos/$REPO/collaborators/$USERNAME/permission" --jq '.permission' 2>/dev/null || echo unknown)
+            # 'none' here means the invite exists but hasn't been accepted yet — that is normal,
+            # not a failure. Only a WRONG permission (write/admin/maintain) is a real problem.
+            if [ "$actual" = "none" ]; then
+              echo "Invitation sent. Permission is not active until they accept it."
+              actual="read (pending acceptance)"
+            fi
+          fi
+
+          case "$actual" in
+            read|pull|"read (pending acceptance)") : ;;
+            *)
+              echo "::error::Permission came back as '$actual', not read. Fix it before they accept."
+              exit 1
+              ;;
+          esac
+
+          {
+            echo "### Invited \`$USERNAME\` with **$actual** access"
+            echo
+            echo "They can install and use the plugin, and open issues. They cannot push or change settings."
+            echo
+            echo "Send them:"
+            echo '```'
+            echo "/plugin marketplace add $REPO"
+            echo "/plugin install shipkit@internal-tools"
+            echo "/shipkit:work"
+            echo '```'
+            echo "They must be signed in to GitHub on their machine (\`gh auth login\`)."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Revoke access
+        if: inputs.action == 'revoke'
+        env:
+          GH_TOKEN: ${{ secrets.ACCESS_PAT }}
+          REPO: ${{ github.repository }}
+          USERNAME: ${{ inputs.username }}
+        run: |
+          removed=0
+          # A pending invite is cancelled by id; an accepted collaborator is deleted by username
+          id=$(gh api "repos/$REPO/invitations" --jq ".[] | select(.invitee.login==\"$USERNAME\") | .id" 2>/dev/null || true)
+          if [ -n "$id" ]; then
+            gh api -X DELETE "repos/$REPO/invitations/$id" >/dev/null && echo "Cancelled pending invitation." && removed=1
+          fi
+          if gh api -X DELETE "repos/$REPO/collaborators/$USERNAME" >/dev/null 2>&1; then
+            echo "Removed as collaborator." && removed=1
+          fi
+
+          {
+            echo "### Revoked access for \`$USERNAME\`"
+            echo
+            if [ "$removed" -eq 1 ]; then
+              echo "Access removed. **Note:** anything already cloned stays on their machine."
+            else
+              echo "\`$USERNAME\` had no access to remove."
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"

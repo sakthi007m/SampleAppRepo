@@ -1,0 +1,22 @@
+# ripgrep-only ignores (not git-respected). The Grep/Glob tools use ripgrep, so
+# unscoped searches skip these. To search inside one, scope explicitly:
+#   Grep(pattern=..., path="{{SRC_DIR}}")
+#
+# These are generated or vendored — never edit, and don't let them drown out real hits.
+# The scaffolder keeps the lines that apply to the detected stack and drops the rest.
+
+**/node_modules/
+**/coverage/
+*.tsbuildinfo
+package-lock.json
+# JS bundlers
+**/dist/
+**/build/
+# Next.js
+**/.next/
+# Expo / React Native
+**/.expo/
+**/android/app/build/
+**/android/.gradle/
+**/ios/Pods/
+**/ios/build/

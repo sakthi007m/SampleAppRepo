@@ -1,0 +1,9 @@
+{
+  "name": "shipkit",
+  "description": "Scaffolds an AI workspace for any React / Next.js / React Native / Expo, Node or .NET repo — plus its backend, database, API contract, multi-tenant SaaS layer, and infra — and drives an SDLC/agile workflow (plan → build → review → test) with process-enforcing hooks.",
+  "version": "0.24.0",
+  "author": {
+    "name": "Frontend Platform Team"
+  },
+  "license": "MIT"
+}

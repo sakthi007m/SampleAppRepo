@@ -1,0 +1,162 @@
+name: CI
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: test (${{ matrix.provider }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        provider: [Postgres, SqlServer]
+    env:
+      PEOPLEHUB_TEST_PROVIDER: ${{ matrix.provider }}
+      DOTNET_NOLOGO: "true"
+      DOTNET_CLI_TELEMETRY_OPTOUT: "true"
+      # Throwaway CI-only credential for ephemeral service containers.
+      CI_DB_PASSWORD: Ci-Passw0rd-Only!
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+
+      - name: Start Postgres
+        if: matrix.provider == 'Postgres'
+        run: |
+          docker run -d --name db -p 5432:5432 -e POSTGRES_PASSWORD="$CI_DB_PASSWORD" \
+            --health-cmd "pg_isready -U postgres" --health-interval 5s --health-retries 20 postgres:16
+          echo "PEOPLEHUB_TEST_CONNECTION=Host=localhost;Port=5432;Database=peoplehub_test;Username=postgres;Password=$CI_DB_PASSWORD" >> "$GITHUB_ENV"
+
+      - name: Start SQL Server
+        if: matrix.provider == 'SqlServer'
+        run: |
+          docker run -d --name db -p 1433:1433 -e ACCEPT_EULA=Y -e MSSQL_SA_PASSWORD="$CI_DB_PASSWORD" \
+            --health-cmd "/opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa -P \"\$MSSQL_SA_PASSWORD\" -Q 'SELECT 1' -b -o /dev/null" \
+            --health-interval 10s --health-retries 20 --health-start-period 20s \
+            mcr.microsoft.com/mssql/server:2022-latest
+          echo "PEOPLEHUB_TEST_CONNECTION=Server=localhost,1433;Database=peoplehub_test;User Id=sa;Password=$CI_DB_PASSWORD;TrustServerCertificate=True" >> "$GITHUB_ENV"
+
+      - name: Wait for database
+        run: |
+          for _ in $(seq 1 40); do
+            [ "$(docker inspect -f '{{.State.Health.Status}}' db)" = "healthy" ] && exit 0
+            sleep 5
+          done
+          docker logs db
+          echo "Database did not become healthy" >&2
+          exit 1
+
+      - name: Restore
+        run: dotnet restore PeopleHub.sln
+
+      - name: Build
+        run: dotnet build PeopleHub.sln --no-restore -c Release
+
+      - name: Test
+        run: dotnet test PeopleHub.sln --no-build -c Release
+
+      - name: Vulnerable packages
+        run: |
+          dotnet list PeopleHub.sln package --vulnerable --include-transitive 2>&1 | tee vulnerable.txt
+          if grep -q "has the following vulnerable packages" vulnerable.txt; then
+            echo "Vulnerable packages found" >&2
+            exit 1
+          fi
+
+  migration-drift:
+    name: migration drift (${{ matrix.provider }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - provider: Postgres
+            project: src/PeopleHub.Data.Migrations.Postgres
+            # Design-time only: the check compares models and never opens a connection.
+            connection: "Host=localhost;Database=drift;Username=drift;Password=drift"
+          - provider: SqlServer
+            project: src/PeopleHub.Data.Migrations.SqlServer
+            connection: "Server=localhost;Database=drift;User Id=drift;Password=drift;TrustServerCertificate=True"
+    env:
+      DOTNET_NOLOGO: "true"
+      DOTNET_CLI_TELEMETRY_OPTOUT: "true"
+      PEOPLEHUB_CONNECTION: ${{ matrix.connection }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+
+      - name: Install dotnet-ef
+        run: dotnet tool install --global dotnet-ef --version "8.*"
+
+      - name: Fail if the model has changes without a migration
+        run: dotnet ef migrations has-pending-model-changes --project "${{ matrix.project }}"
+
+  web:
+    name: web (lint, build)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: web
+    env:
+      NEXT_TELEMETRY_DISABLED: "1"
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run build
+
+  docker-build:
+    name: docker build check
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: docker/setup-buildx-action@v3
+
+      - name: Build API image
+        run: docker build -f src/PeopleHub.Api/Dockerfile -t peoplehub-api:ci .
+
+      - name: Build web image
+        run: |
+          if [ ! -f web/Dockerfile ]; then
+            echo "web/Dockerfile not found" >&2
+            exit 1
+          fi
+          docker build -t peoplehub-web:ci web
+
+      - name: Validate compose files
+        env:
+          POSTGRES_DB: ci
+          POSTGRES_USER: ci
+          POSTGRES_PASSWORD: ci-only
+          MSSQL_SA_PASSWORD: Ci-Passw0rd-Only!
+        run: |
+          docker compose --profile postgres config --quiet
+          docker compose --profile sqlserver config --quiet

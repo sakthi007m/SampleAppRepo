@@ -1,0 +1,66 @@
+name: Feature request
+description: Suggest a new skill, agent, or capability — or a change to an existing one
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Every skill costs context on **every turn**, so the bar for adding one is real.
+        The strongest case is a concrete moment where the current version failed you.
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: What problem are you hitting?
+      description: The situation, not the solution. What did you need that wasn't there?
+      placeholder: When I work on Terraform files, nothing knows the conventions, so I re-explain them every time.
+    validations:
+      required: true
+
+  - type: textarea
+    id: proposal
+    attributes:
+      label: What would you like it to do?
+    validations:
+      required: true
+
+  - type: dropdown
+    id: kind
+    attributes:
+      label: What kind of change is this?
+      options:
+        - A new skill (a domain nothing covers)
+        - A new agent (a review or workflow role)
+        - Deepen an existing skill or agent
+        - A change to a contract (affects everything, every turn)
+        - Docs or examples
+        - Not sure
+    validations:
+      required: true
+
+  - type: textarea
+    id: existing
+    attributes:
+      label: What does shipkit do today instead?
+      description: |
+        Did you try an existing skill? `learn` covers topics with no dedicated skill —
+        did it fall short, or did routing just not find it?
+    validations:
+      required: true
+
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives you considered
+      description: Including "handle it manually" — sometimes that's genuinely the right answer.
+
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Before submitting
+      options:
+        - label: I searched existing issues, and checked whether a current skill already covers this
+          required: true
+        - label: I've said what problem this solves, not only what to build
+          required: true

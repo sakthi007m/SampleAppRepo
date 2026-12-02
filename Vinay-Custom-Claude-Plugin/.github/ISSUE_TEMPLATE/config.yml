@@ -1,0 +1,11 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Question or discussion
+    url: https://github.com/keerthipativinaykumar/claude-plugins/discussions
+    about: Asking how something works, or proposing an idea before filing a request.
+  - name: Report a security vulnerability
+    url: https://github.com/keerthipativinaykumar/claude-plugins/security/advisories/new
+    about: Please report privately — never in a public issue.
+  - name: Claude Code itself
+    url: https://github.com/anthropics/claude-code/issues
+    about: Bugs in Claude Code or the models belong to Anthropic, not this plugin.

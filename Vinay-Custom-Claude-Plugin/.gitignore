@@ -1,0 +1,22 @@
+# Private repo, but pushed to GitHub — keep secrets and local junk out.
+.env
+.env.*
+!.env.example
+*.key
+*.pem
+*.log
+
+# Tool state that lands here when a CLI resolves HOME to the repo instead of the user profile
+.local/
+.config/
+*.zip
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.swp
+
+# Node (in case a template test scaffolds one here)
+node_modules/
