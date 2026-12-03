@@ -1,6 +1,4 @@
 using Microsoft.Data.SqlClient;
-using Microsoft.EntityFrameworkCore;
-using Npgsql;
 
 namespace PeopleHub.Data.Providers;
 
@@ -16,7 +14,7 @@ public enum DbErrorKind
     ForeignKeyOrCheckViolation,
 }
 
-/// <summary>Classifies provider-specific database exceptions (unwrapping EF and inner exceptions).</summary>
+/// <summary>Classifies SQL Server database exceptions (unwrapping EF and inner exceptions).</summary>
 public static class DbErrorClassifier
 {
     public static DbErrorKind Classify(Exception? exception)
@@ -24,15 +22,13 @@ public static class DbErrorClassifier
         Exception? current = exception;
         for (int depth = 0; current is not null && depth < 10; depth++, current = current.InnerException)
         {
-            DbErrorKind kind = current switch
+            if (current is SqlException sql)
             {
-                PostgresException pg => ClassifyPostgres(pg.SqlState),
-                SqlException sql => ClassifySqlServer(sql.Number),
-                _ => DbErrorKind.Other,
-            };
-            if (kind != DbErrorKind.Other)
-            {
-                return kind;
+                DbErrorKind kind = ClassifySqlServer(sql.Number);
+                if (kind != DbErrorKind.Other)
+                {
+                    return kind;
+                }
             }
         }
         return DbErrorKind.Other;
@@ -49,34 +45,15 @@ public static class DbErrorClassifier
         Exception? current = exception;
         for (int depth = 0; current is not null && depth < 10; depth++, current = current.InnerException)
         {
-            DbErrorKind kind = current switch
-            {
-                PostgresException pg => ClassifyPostgres(pg.SqlState),
-                SqlException sql => ClassifySqlServer(sql.Number),
-                _ => DbErrorKind.Other,
-            };
-            if (kind != DbErrorKind.UniqueViolation)
-            {
-                continue;
-            }
-            string? pgConstraint = (current as PostgresException)?.ConstraintName;
-            if (string.Equals(pgConstraint, constraintName, StringComparison.OrdinalIgnoreCase)
-                || current.Message.Contains(constraintName, StringComparison.OrdinalIgnoreCase))
+            if (current is SqlException sql
+                && ClassifySqlServer(sql.Number) == DbErrorKind.UniqueViolation
+                && current.Message.Contains(constraintName, StringComparison.OrdinalIgnoreCase))
             {
                 return true;
             }
         }
         return false;
     }
-
-    public static DbErrorKind ClassifyPostgres(string? sqlState) => sqlState switch
-    {
-        "40001" or "40P01" => DbErrorKind.Retryable,
-        "23505" => DbErrorKind.UniqueViolation,
-        "23503" => DbErrorKind.ForeignKeyViolation,
-        "23514" => DbErrorKind.CheckViolation,
-        _ => DbErrorKind.Other,
-    };
 
     public static DbErrorKind ClassifySqlServer(int number) => number switch
     {

@@ -15,7 +15,6 @@ public class PerformanceReview : AuditableEntity, IVersioned
     public string? ManagerFeedback { get; set; }
     public DateTimeOffset? FinalizedAt { get; set; }
     public DateTimeOffset? AcknowledgedAt { get; set; }
-    public uint Version { get; set; }
 }
 
 public class Goal : AuditableEntity, IVersioned
@@ -27,7 +26,6 @@ public class Goal : AuditableEntity, IVersioned
     public DateOnly? DueDate { get; set; }
     public decimal ProgressPercent { get; set; }
     public GoalStatus Status { get; set; } = GoalStatus.NotStarted;
-    public uint Version { get; set; }
 }
 
 public class JobOpening : AuditableEntity

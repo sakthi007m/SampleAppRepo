@@ -1,6 +1,7 @@
 using System.ComponentModel.DataAnnotations;
 using System.Security.Claims;
 using PeopleHub.Api.Auth;
+using PeopleHub.Data.Modules.Identity;
 using PeopleHub.Data.Modules.Notifications;
 using PeopleHub.Data.Services;
 
@@ -106,7 +107,7 @@ public static class NotificationEndpoints
             .Produces<NotificationDto>(StatusCodes.Status201Created)
             .ProducesProblem(StatusCodes.Status400BadRequest)
             .ProducesProblem(StatusCodes.Status404NotFound)
-            .RequireAuthorization(PeopleHubPolicies.HrOrAdmin);
+            .RequireAuthorization(PermissionCatalog.NotificationsManage);
 
         group.MapGet("/preferences", async (HttpContext http, INotificationPreferenceService service, CancellationToken ct) =>
                 TypedResults.Ok(await service.ListAsync(ModuleCallerContext.GetActorId(http), ct)))
@@ -130,7 +131,7 @@ public static class NotificationEndpoints
             .WithTags("Notifications")
             .WithSummary("Notification preferences of an employee (HR/Admin)")
             .Produces<IReadOnlyList<NotificationPreferenceDto>>()
-            .RequireAuthorization(PeopleHubPolicies.HrOrAdmin);
+            .RequireAuthorization(PermissionCatalog.NotificationsManage);
 
         routes.MapPut("/api/employees/{employeeId:guid}/notification-preferences", async (
                 Guid employeeId, NotificationPreferenceRequest request, INotificationPreferenceService service, CancellationToken ct) =>
@@ -143,7 +144,7 @@ public static class NotificationEndpoints
             .WithSummary("Set an employee's notification preference for a type (HR/Admin)")
             .Produces<NotificationPreferenceDto>()
             .ProducesProblem(StatusCodes.Status404NotFound)
-            .RequireAuthorization(PeopleHubPolicies.HrOrAdmin);
+            .RequireAuthorization(PermissionCatalog.NotificationsManage);
 
         return routes;
     }

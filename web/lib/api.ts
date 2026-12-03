@@ -206,6 +206,28 @@ export interface Holiday {
   location: string | null;
 }
 
+export type ReportSourceModule = "Employees" | "Attendance" | "Leave" | "Expenses" | "Payroll" | "Performance";
+
+export interface ReportFilterValue {
+  field: string;
+  value: string;
+}
+
+export interface ReportDefinition {
+  id: string;
+  name: string;
+  sourceModule: ReportSourceModule;
+  fields: string[];
+  filters: ReportFilterValue[];
+}
+
+export interface OrgChartNode {
+  id: string;
+  code: string;
+  fullName: string;
+  directReports: OrgChartNode[];
+}
+
 export interface UpdateEmployeeInput {
   firstName: string;
   lastName: string;
@@ -449,9 +471,36 @@ export const api = {
 
   listAuditLogs: (params: Record<string, string | number | undefined>) => listPaged<AuditLog>("/api/audit-logs", params),
 
-  login: (email: string, password: string) =>
-    request<{ accessToken: string; tokenType: string; expiresAt: string; role: string }>(
-      "POST", "/api/auth/login", { email, password }, { skipAuthRedirect: true }),
+  login: (tenantSlug: string, email: string, password: string) =>
+    request<{ accessToken: string; tokenType: string; expiresAt: string; role: string; tenantId: string }>(
+      "POST", "/api/auth/login", { tenantSlug, email, password }, { skipAuthRedirect: true }),
+  me: () =>
+    request<{
+      userId: string; tenantId: string; roleId: string; role: string; employeeId: string | null; permissions: string[];
+    }>("GET", "/api/me"),
+  listPermissions: () => request<{ code: string; description: string | null }[]>("GET", "/api/permissions"),
+  listRoles: (tenantId: string) =>
+    request<{ id: string; name: string; isSystemRole: boolean; permissionCodes: string[] }[]>(
+      "GET", `/api/tenants/${tenantId}/roles`),
+  createRole: (tenantId: string, input: { name: string; permissionCodes: string[] }) =>
+    request<{ id: string; name: string; isSystemRole: boolean; permissionCodes: string[] }>(
+      "POST", `/api/tenants/${tenantId}/roles`, input),
+  updateRole: (tenantId: string, roleId: string, input: { name?: string | null; permissionCodes: string[] }) =>
+    request<{ id: string; name: string; isSystemRole: boolean; permissionCodes: string[] }>(
+      "PUT", `/api/tenants/${tenantId}/roles/${roleId}`, input),
+  deleteRole: (tenantId: string, roleId: string) => request<void>("DELETE", `/api/tenants/${tenantId}/roles/${roleId}`),
+  updateUserRole: (tenantId: string, userId: string, roleId: string) =>
+    request<{ id: string; email: string; roleName: string; employeeId: string | null; isActive: boolean }>(
+      "PATCH", `/api/tenants/${tenantId}/users/${userId}/role`, { roleId }),
+  createTenant: (input: { tenantName: string; tenantSlug: string; adminEmail: string; adminPassword: string }) =>
+    request<{ tenantId: string; tenantSlug: string; adminUserId: string }>(
+      "POST", "/api/tenants", input, { skipAuthRedirect: true }),
+  createTenantUser: (
+    tenantId: string,
+    input: { email: string; password: string; roleName: string; employeeId?: string | null },
+  ) =>
+    request<{ id: string; email: string; roleName: string; employeeId: string | null; isActive: boolean }>(
+      "POST", `/api/tenants/${tenantId}/users`, input),
   /** Auth is disabled when the login route answers 404; 400 (missing credentials) means it is enabled. */
   probeAuthEnabled: async (): Promise<boolean> => {
     try {
@@ -466,4 +515,17 @@ export const api = {
     }
   },
   getJson: <T>(path: string) => request<T>("GET", path),
+
+  getReportFieldCatalog: () => request<Record<ReportSourceModule, string[]>>("GET", "/api/reports/fields"),
+  listReports: () => request<ReportDefinition[]>("GET", "/api/reports"),
+  createReport: (input: {
+    name: string;
+    sourceModule: ReportSourceModule;
+    fields: string[];
+    filters?: { field: string; value: string }[];
+  }) => request<ReportDefinition>("POST", "/api/reports", input),
+  deleteReport: (id: string) => request<void>("DELETE", `/api/reports/${id}`),
+  reportExportUrl: (id: string, format: "csv" | "xlsx") => `/api/reports/${id}/export?format=${format}`,
+
+  getOrgChart: () => request<OrgChartNode[]>("GET", "/api/org-chart"),
 };

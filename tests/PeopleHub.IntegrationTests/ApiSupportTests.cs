@@ -81,7 +81,6 @@ public abstract class ApiTestBase : DatabaseTestBase
             {
                 builder.UseEnvironment("Development");
                 builder.UseSetting("ConnectionStrings:PeopleHub", fixture.ConnectionString);
-                builder.UseSetting("Database:Provider", fixture.IsSqlServer ? "SqlServer" : "Postgres");
                 builder.UseSetting("Auth:Enabled", "false");
             }).CreateClient();
             _factory = factory;

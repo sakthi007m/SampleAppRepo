@@ -11,27 +11,36 @@ internal static class SqlTypes
     public const string Rate = "numeric(9,4)";
     public const string Days = "numeric(6,2)";
     public const string Hours = "numeric(6,2)";
-    public const string Jsonb = "jsonb";
+    public const string Json = "nvarchar(max)";
 }
 
 internal static class ConfigurationExtensions
 {
-    /// <summary>Configures the Guid key (client-generated) and required CreatedAt.</summary>
+    /// <summary>
+    /// Configures the Guid key (client-generated), required CreatedAt, and the tenant FK/index
+    /// every tenant-scoped entity needs. Centralizing this here means a new entity gets correct
+    /// multi-tenant plumbing just by calling ConfigureBase() like every other entity already does.
+    /// </summary>
     public static EntityTypeBuilder<T> ConfigureBase<T>(this EntityTypeBuilder<T> builder)
         where T : Entity
     {
         builder.HasKey(x => x.Id);
         builder.Property(x => x.Id).ValueGeneratedNever();
         builder.Property(x => x.CreatedAt).IsRequired();
+        builder.Property(x => x.TenantId).IsRequired();
+        builder.HasIndex(x => x.TenantId);
+        builder.ForeignKey<T, Tenant>(x => x.TenantId);
         return builder;
     }
 
-    /// <summary>Maps Version to PostgreSQL's xmin system column for optimistic concurrency.</summary>
-    public static EntityTypeBuilder<T> ConfigureVersion<T>(this EntityTypeBuilder<T> builder)
-        where T : class, IVersioned
+    /// <summary>Configures the Guid key and required CreatedAt for a non-tenant-scoped entity
+    /// (Tenant itself, and the global Permission catalog).</summary>
+    public static EntityTypeBuilder<T> ConfigureGlobalBase<T>(this EntityTypeBuilder<T> builder)
+        where T : GlobalEntity
     {
-        // Npgsql maps a uint row-version property to xmin and omits it from migration DDL.
-        builder.Property(x => x.Version).IsRowVersion();
+        builder.HasKey(x => x.Id);
+        builder.Property(x => x.Id).ValueGeneratedNever();
+        builder.Property(x => x.CreatedAt).IsRequired();
         return builder;
     }
 

@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using PeopleHub.Api.Auth;
 using PeopleHub.Data;
 using PeopleHub.Data.Entities;
+using PeopleHub.Data.Modules.Identity;
 using PeopleHub.Data.Providers;
 using PeopleHub.Data.Services;
 using static PeopleHub.Api.Endpoints.EndpointSupport;
@@ -61,7 +62,7 @@ public static class AssetEndpoints
             .Produces<AssetResponse>(StatusCodes.Status201Created)
             .ProducesProblem(StatusCodes.Status400BadRequest)
             .ProducesProblem(StatusCodes.Status409Conflict)
-            .RequireAuthorization(PeopleHubPolicies.HrOrAdmin);
+            .RequireAuthorization(PermissionCatalog.AssetsManage);
 
         group.MapGet("/", async (
                 string? search, AssetStatus? status, string? category, int? page, int? pageSize,
@@ -132,7 +133,7 @@ public static class AssetEndpoints
             .ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status409Conflict)
             .ProducesProblem(StatusCodes.Status412PreconditionFailed)
-            .RequireAuthorization(PeopleHubPolicies.HrOrAdmin);
+            .RequireAuthorization(PermissionCatalog.AssetsManage);
 
         group.MapPost("/{id:guid}/assign", async (Guid id, AssignAssetRequest request, IAssetService service, CancellationToken ct) =>
             {
@@ -145,7 +146,7 @@ public static class AssetEndpoints
             .ProducesProblem(StatusCodes.Status400BadRequest)
             .ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status409Conflict)
-            .RequireAuthorization(PeopleHubPolicies.HrOrAdmin);
+            .RequireAuthorization(PermissionCatalog.AssetsManage);
 
         group.MapPost("/{id:guid}/return", async (Guid id, IAssetService service, CancellationToken ct) =>
             TypedResults.Ok(ToResponse(await service.ReturnAsync(id, ct))))
@@ -153,7 +154,7 @@ public static class AssetEndpoints
             .Produces<AssetAssignmentResponse>()
             .ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status409Conflict)
-            .RequireAuthorization(PeopleHubPolicies.HrOrAdmin);
+            .RequireAuthorization(PermissionCatalog.AssetsManage);
 
         group.MapGet("/{id:guid}/assignments", async (Guid id, int? page, int? pageSize, PeopleHubDbContext db, CancellationToken ct) =>
             {

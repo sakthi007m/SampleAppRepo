@@ -1,15 +1,14 @@
-using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.ChangeTracking;
 using PeopleHub.Data.Entities;
 
 namespace PeopleHub.Data.Providers;
 
-/// <summary>Hides the concurrency-token difference: Postgres xmin (Version) vs SQL Server rowversion (shadow RowVersion).</summary>
+/// <summary>Reads/writes the SQL Server rowversion concurrency token (shadow RowVersion property) for IVersioned entities.</summary>
 public static class VersionTokenExtensions
 {
     public const string SqlServerRowVersionProperty = "RowVersion";
 
-    /// <summary>Current concurrency token value (uint on Postgres, byte[] on SQL Server).</summary>
+    /// <summary>Current concurrency token value (byte[] SQL Server rowversion).</summary>
     public static object? GetVersionToken<T>(this EntityEntry<T> entry) where T : class, IVersioned
         => GetVersionToken((EntityEntry)entry);
 
@@ -35,6 +34,6 @@ public static class VersionTokenExtensions
         {
             throw new ArgumentException($"Entity type '{entry.Metadata.Name}' does not implement IVersioned.", nameof(entry));
         }
-        return entry.Context.Database.IsSqlServer() ? SqlServerRowVersionProperty : nameof(IVersioned.Version);
+        return SqlServerRowVersionProperty;
     }
 }

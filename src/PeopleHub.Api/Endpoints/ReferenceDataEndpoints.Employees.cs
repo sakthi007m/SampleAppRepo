@@ -2,6 +2,8 @@ using Microsoft.EntityFrameworkCore;
 using PeopleHub.Api.Auth;
 using PeopleHub.Data;
 using PeopleHub.Data.Entities;
+using PeopleHub.Data.Modules.Identity;
+using PeopleHub.Data.Modules.Offboarding;
 using PeopleHub.Data.Providers;
 using PeopleHub.Data.Services;
 using static PeopleHub.Api.Endpoints.EndpointSupport;
@@ -70,7 +72,7 @@ public static partial class ReferenceDataEndpoints
             .ProducesProblem(StatusCodes.Status400BadRequest)
             .ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status409Conflict)
-            .RequireAuthorization(PeopleHubPolicies.HrOrAdmin);
+            .RequireAuthorization(PermissionCatalog.EmployeesWrite);
 
         group.MapGet("/", async (
                 string? search, Guid? departmentId, EmployeeStatus? status, Guid? managerId, int? page, int? pageSize,
@@ -140,7 +142,7 @@ public static partial class ReferenceDataEndpoints
             .ProducesProblem(StatusCodes.Status409Conflict)
             .ProducesProblem(StatusCodes.Status412PreconditionFailed)
             .ProducesProblem(StatusCodes.Status428PreconditionRequired)
-            .RequireAuthorization(PeopleHubPolicies.HrOrAdmin);
+            .RequireAuthorization(PermissionCatalog.EmployeesWrite);
 
         group.MapPost("/{id:guid}/terminate", async (Guid id, TerminateEmployeeRequest? request, HttpContext http, PeopleHubDbContext db, CancellationToken ct) =>
             {
@@ -161,6 +163,12 @@ public static partial class ReferenceDataEndpoints
                 }
                 employee.Status = EmployeeStatus.Terminated;
                 employee.TerminationDate = date;
+                // Auto-create the offboarding checklist in the same unit of work as the termination,
+                // mirroring how accepting an Offer auto-creates an onboarding checklist.
+                (OffboardingChecklist checklist, List<OffboardingTask> tasks) =
+                    OffboardingService.BuildDefaultChecklist(employee.Id, date, employee.ManagerId);
+                db.OffboardingChecklists.Add(checklist);
+                db.OffboardingTasks.AddRange(tasks);
                 return await SaveEmployeeAsync(http, db, employee, ct);
             })
             .WithSummary("Terminate an employee (sets status Terminated and the termination date; If-Match optional)")
@@ -169,7 +177,7 @@ public static partial class ReferenceDataEndpoints
             .ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status409Conflict)
             .ProducesProblem(StatusCodes.Status412PreconditionFailed)
-            .RequireAuthorization(PeopleHubPolicies.HrOrAdmin);
+            .RequireAuthorization(PermissionCatalog.EmployeesWrite);
 
         group.MapPost("/{id:guid}/deactivate", (Guid id, HttpContext http, PeopleHubDbContext db, CancellationToken ct) =>
                 ChangeStatusAsync(id, EmployeeStatus.Active, EmployeeStatus.OnLeave, http, db, ct))
@@ -178,7 +186,7 @@ public static partial class ReferenceDataEndpoints
             .ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status409Conflict)
             .ProducesProblem(StatusCodes.Status412PreconditionFailed)
-            .RequireAuthorization(PeopleHubPolicies.HrOrAdmin);
+            .RequireAuthorization(PermissionCatalog.EmployeesWrite);
 
         group.MapPost("/{id:guid}/activate", (Guid id, HttpContext http, PeopleHubDbContext db, CancellationToken ct) =>
                 ChangeStatusAsync(id, EmployeeStatus.OnLeave, EmployeeStatus.Active, http, db, ct))
@@ -187,7 +195,34 @@ public static partial class ReferenceDataEndpoints
             .ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status409Conflict)
             .ProducesProblem(StatusCodes.Status412PreconditionFailed)
-            .RequireAuthorization(PeopleHubPolicies.HrOrAdmin);
+            .RequireAuthorization(PermissionCatalog.EmployeesWrite);
+    }
+
+    private static void MapOrgChart(IEndpointRouteBuilder routes)
+    {
+        routes.MapGet("/api/org-chart", async (PeopleHubDbContext db, CancellationToken ct) =>
+            {
+                var rows = await db.Employees.AsNoTracking()
+                    .Select(e => new { e.Id, e.Code, e.FirstName, e.LastName, e.ManagerId })
+                    .ToListAsync(ct);
+                var byManager = rows.ToLookup(r => r.ManagerId);
+
+                // visited guards against a manager cycle (not itself validated elsewhere - see
+                // docs/roadmap-and-risks.md "Org hierarchy rules") so bad data stops recursing
+                // instead of looping forever.
+                List<OrgChartNode> BuildChildren(Guid? managerId, HashSet<Guid> visited) =>
+                    byManager[managerId]
+                        .Where(r => visited.Add(r.Id))
+                        .Select(r => new OrgChartNode(r.Id, r.Code, $"{r.FirstName} {r.LastName}", BuildChildren(r.Id, visited)))
+                        .ToList();
+
+                List<OrgChartNode> roots = BuildChildren(null, new HashSet<Guid>());
+                return TypedResults.Ok(roots);
+            })
+            .WithTags("Employees")
+            .WithSummary("The employee hierarchy as a tree, rooted at employees with no manager")
+            .Produces<IReadOnlyList<OrgChartNode>>()
+            .RequireAuthorization(PermissionCatalog.EmployeesRead);
     }
 
     private static async Task<IResult> ChangeStatusAsync(

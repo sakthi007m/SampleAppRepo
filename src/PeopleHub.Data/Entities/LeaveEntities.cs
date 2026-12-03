@@ -14,7 +14,6 @@ public class LeaveBalance : AuditableEntity, IVersioned
     public int Year { get; set; }
     public decimal Balance { get; set; }
     public decimal Used { get; set; }
-    public uint Version { get; set; }
 }
 
 public class LeaveRequest : AuditableEntity, IVersioned
@@ -30,5 +29,4 @@ public class LeaveRequest : AuditableEntity, IVersioned
     public DateTimeOffset? ReviewedAt { get; set; }
     public Guid? CancelledById { get; set; }
     public DateTimeOffset? CancelledAt { get; set; }
-    public uint Version { get; set; }
 }

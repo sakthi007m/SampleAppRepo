@@ -3,6 +3,7 @@ using System.Security.Claims;
 using PeopleHub.Api.Auth;
 using PeopleHub.Data.Entities;
 using PeopleHub.Data.Interceptors;
+using PeopleHub.Data.Modules.Identity;
 using PeopleHub.Data.Modules.Tasks;
 using PeopleHub.Data.Services;
 
@@ -69,7 +70,7 @@ public static class TaskEndpoints
             .ProducesProblem(StatusCodes.Status400BadRequest)
             .ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status422UnprocessableEntity)
-            .RequireAuthorization(PeopleHubPolicies.ManagerOrAbove);
+            .RequireAuthorization(PermissionCatalog.TasksManage);
 
         projectTasks.MapGet("/", (
                 Guid projectId, Guid? assigneeId, WorkItemStatus? status, TaskPriority? priority, DateOnly? dueBefore, string? q, string? sort, bool? desc,
@@ -188,7 +189,7 @@ public static class TaskEndpoints
             .ProducesProblem(StatusCodes.Status409Conflict)
             .ProducesProblem(StatusCodes.Status412PreconditionFailed)
             .ProducesProblem(StatusCodes.Status428PreconditionRequired)
-            .RequireAuthorization(PeopleHubPolicies.ManagerOrAbove);
+            .RequireAuthorization(PermissionCatalog.TasksManage);
 
         tasks.MapPut("/{id:guid}/assignee", (Guid id, AssignTaskRequest request, ITaskService service, HttpContext http, CancellationToken ct) =>
             WithIfMatchAsync(http, required: true, version => service.AssignAsync(id, request.AssigneeId, version, ResolveActorId(http, request.ActorEmployeeId), ct)))
@@ -199,7 +200,7 @@ public static class TaskEndpoints
             .ProducesProblem(StatusCodes.Status412PreconditionFailed)
             .ProducesProblem(StatusCodes.Status422UnprocessableEntity)
             .ProducesProblem(StatusCodes.Status428PreconditionRequired)
-            .RequireAuthorization(PeopleHubPolicies.ManagerOrAbove);
+            .RequireAuthorization(PermissionCatalog.TasksManage);
 
         tasks.MapPost("/{id:guid}/status", (Guid id, ChangeTaskStatusRequest request, ITaskService service, HttpContext http, CancellationToken ct) =>
             WithIfMatchAsync(http, required: false, version =>

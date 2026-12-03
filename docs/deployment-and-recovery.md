@@ -6,26 +6,13 @@ policies around them.
 
 ## Run everything locally
 
-Compose services are grouped into two profiles. Each profile starts a database, the
-matching API service and the web app.
-
-| Profile | Services |
-| --- | --- |
-| `postgres` | `postgres`, `api-postgres`, `web` |
-| `sqlserver` | `sqlserver-init`, `sqlserver`, `api-sqlserver`, `web` |
+SQL Server is the only supported database. `docker compose up --build -d` starts
+`sqlserver-init`, `sqlserver`, `api` and `web`.
 
 ```bash
 cp .env.example .env            # then replace the placeholder passwords and Auth__JwtKey
-docker compose --profile postgres up --build -d
-docker compose --profile sqlserver up --build -d     # SQL Server instead
+docker compose up --build -d
 ```
-
-`.env.example` sets `COMPOSE_PROFILES=postgres`, so plain `docker compose up --build -d`
-also works. For SQL Server set `COMPOSE_PROFILES=sqlserver` and `DB_PROVIDER=SqlServer`
-(the scripts read `DB_PROVIDER`). The older
-`docker compose -f docker-compose.yml -f docker-compose.sqlserver.yml up --build -d`
-still works: the override enables the SQL Server services and parks the Postgres ones.
-Run one provider at a time; both API services publish `API_PORT`.
 
 | What | URL |
 | --- | --- |
@@ -51,7 +38,7 @@ ConnectionStrings__PeopleHub='<connection string>' APPLY_MIGRATIONS=true \
 cd web && npm ci && API_BASE_URL=http://localhost:8080 npm run dev   # http://localhost:3000
 ```
 
-The compose postgres service does not publish its port; point the connection string at
+The compose sqlserver service does not publish its port; point the connection string at
 your own database, or add a port mapping in a local override file.
 
 ### In a GitHub Codespace
@@ -74,24 +61,22 @@ in the Ports tab if you want to open them outside your own browser session
 
 | Job | What it checks |
 | --- | --- |
-| `test (Postgres)`, `test (SqlServer)` | Build in Release, run `dotnet test`, then fail on vulnerable packages. |
-| `migration drift (Postgres)`, `(SqlServer)` | `dotnet ef migrations has-pending-model-changes` for each migrations project. Fails when the model changed without a migration. |
+| `test` | Build in Release, run `dotnet test`, then fail on vulnerable packages. |
+| `migration drift` | `dotnet ef migrations has-pending-model-changes`. Fails when the model changed without a migration. |
 | `web (lint, build)` | Node 22: `npm ci`, `npm run lint`, `npm run build` in `web/`. |
-| `docker build check` | Builds the API and web images and runs `docker compose config` for both profiles. |
+| `docker build check` | Builds the API and web images and runs `docker compose config`. |
 
 Run the drift check locally (no database connection is made; the connection string only
 has to be well formed):
 
 ```bash
 export DOTNET_ROLL_FORWARD=Major   # only when the machine lacks a .NET 8 runtime
-PEOPLEHUB_CONNECTION='Host=localhost;Database=x;Username=x;Password=x' \
-  dotnet ef migrations has-pending-model-changes --project src/PeopleHub.Data.Migrations.Postgres
 PEOPLEHUB_CONNECTION='Server=localhost;Database=x;User Id=x;Password=x;TrustServerCertificate=True' \
   dotnet ef migrations has-pending-model-changes --project src/PeopleHub.Data.Migrations.SqlServer
 ```
 
-Both print "No changes have been made to the model since the last migration." when clean
-(checked 2026-12-02 with dotnet-ef 8.0.34).
+Prints "No changes have been made to the model since the last migration." when clean
+(checked 2026-12-03 with dotnet-ef 9.0.9).
 
 ## Migrations
 
@@ -109,19 +94,17 @@ Both print "No changes have been made to the model since the last migration." wh
   (drop, rename) in a later release, after no running code uses the old shape.
   The spec forbids automatic destructive production migrations.
 
-### Add a migration (PostgreSQL)
+### Add a migration
 
-`dotnet-ef` must be installed (`dotnet tool install --global dotnet-ef`). Verified with version 8.0.34.
+`dotnet-ef` must be installed (`dotnet tool install --global dotnet-ef`).
 
 ```bash
-export PEOPLEHUB_CONNECTION='<Npgsql connection string>'
-dotnet ef migrations add <Name> --project src/PeopleHub.Data.Migrations.Postgres
+export PEOPLEHUB_CONNECTION='<SQL Server connection string>'
+dotnet ef migrations add <Name> --project src/PeopleHub.Data.Migrations.SqlServer
 ```
 
 The design-time factory in that project reads `PEOPLEHUB_CONNECTION`. If the
-variable is empty it throws and tells you to set it. For SQL Server use
-`--project src/PeopleHub.Data.Migrations.SqlServer` and a SQL Server connection
-string. A model change needs a migration in both projects.
+variable is empty it throws and tells you to set it.
 
 The test `Migrations_HaveNoPendingModelChanges` fails if you change the model and
 forget the migration.
@@ -130,13 +113,12 @@ forget the migration.
 
 ```bash
 export PEOPLEHUB_CONNECTION='<connection string>'   # not contacted for this command
-dotnet ef migrations script --idempotent --project src/PeopleHub.Data.Migrations.Postgres
+dotnet ef migrations script --idempotent --project src/PeopleHub.Data.Migrations.SqlServer
 ```
 
-Success: SQL text on stdout starting with `CREATE TABLE IF NOT EXISTS "__EFMigrationsHistory"`.
-The `--idempotent` script checks the history table and skips migrations already
-applied, so it is safe to run on any version of the database. It does not need a
-live database. Verified for the PostgreSQL project. Not run for SQL Server.
+Success: SQL text on stdout checking `__EFMigrationsHistory` first. The `--idempotent`
+script checks the history table and skips migrations already applied, so it is safe
+to run on any version of the database. It does not need a live database.
 
 If `dotnet ef` fails with a missing .NET 8 runtime, set `DOTNET_ROLL_FORWARD=Major`
 (see [testing.md](testing.md#only-newer-net-runtimes-installed)).
@@ -144,7 +126,7 @@ If `dotnet ef` fails with a missing .NET 8 runtime, set `DOTNET_ROLL_FORWARD=Maj
 ### Apply
 
 Either use `APPLY_MIGRATIONS=true` as in the README, or run the script above with
-`psql` using the migrator role from [Least-privilege database roles](#least-privilege-database-roles).
+`sqlcmd` using the migrator login from [Least-privilege database roles](#least-privilege-database-roles).
 With the role split, use the second route: the API's own login should not have
 rights to change the schema.
 
@@ -177,102 +159,79 @@ Commands are in the README. Policy:
 - Test a restore on a scratch environment on a schedule. A backup that has never been
   restored is not known to work.
 - `scripts/restore.sh` **overwrites** the target database and asks you to type the
-  database name (`POSTGRES_DB` or `MSSQL_DB`). `--yes` or `FORCE=1` skips the prompt.
-  Do not use those in production.
-- `scripts/backup.sh` deletes `backups/peoplehub-*.dump` and `peoplehub-*.bak` files older
-  than `BACKUP_RETENTION_DAYS` (default 14, `0` disables) after a successful backup.
+  database name (`MSSQL_DB`). `--yes` or `FORCE=1` skips the prompt. Do not use those
+  in production.
+- `scripts/backup.sh` deletes `backups/peoplehub-*.bak` files older than
+  `BACKUP_RETENTION_DAYS` (default 14, `0` disables) after a successful backup.
   It only touches regular files directly in `backups/` that match that name pattern.
   Backups on the same host are not a disaster-recovery copy; copy them off the host.
-- The scripts work on the Compose services. They do not back up a managed or remote
-  database; use that service's own backup feature.
+- The scripts work on the Compose `sqlserver` service. They do not back up a managed
+  or remote database; use that service's own backup feature.
 
-## WAL archiving and point-in-time recovery
+## Transaction log backups and point-in-time recovery
 
-A dump restores only to the moment it was taken. PostgreSQL point-in-time recovery
-(PITR) needs two things: a base backup, and the write-ahead log (WAL) files saved
-since. The README lists the settings. Notes:
+A full `BACKUP DATABASE` restores only to the moment it was taken. SQL Server
+point-in-time recovery needs the database in the `FULL` recovery model plus
+transaction log backups taken on a schedule between full backups:
 
-- Prefer a managed PostgreSQL service that offers PITR. It removes most of the work.
-- If you run it yourself, use a tool built for this (pgBackRest or WAL-G) rather than
-  a hand-written `archive_command`.
-- Recover with `recovery_target_time` set to a moment before the bad change.
-- Practice a PITR restore before you need one. Not tested in this repo.
+- Prefer a managed SQL Server service (Azure SQL, RDS for SQL Server) that offers
+  point-in-time restore out of the box. It removes most of the work.
+- If you run it yourself: `ALTER DATABASE peoplehub SET RECOVERY FULL;`, take a full
+  backup, then schedule `BACKUP LOG peoplehub TO DISK = ...` on an interval (e.g. every
+  15 minutes).
+- Recover with `RESTORE DATABASE ... WITH NORECOVERY` from the full backup, then
+  `RESTORE LOG ... WITH STOPAT = '<time before the bad change>', RECOVERY`.
+- Practice a point-in-time restore before you need one. Not tested in this repo.
 
 ## Least-privilege database roles
 
-The Compose file creates one database user from `POSTGRES_USER`, which owns the
-database. Do not run the API as that user in production. Use two roles:
+The Compose file connects as `sa`, which owns the database. Do not run the API as
+`sa` in production. Use two logins:
 
-| Role | Used by | Can do |
+| Login | Used by | Can do |
 | --- | --- | --- |
-| `peoplehub_migrator` | the migration step only | Create and alter tables. Owns the tables. |
-| `peoplehub_app` | the running API | Read and write rows. No schema changes. |
+| `peoplehub_migrator` | the migration step only | `db_ddladmin` + `db_datawriter` on `peoplehub`. Can change schema. |
+| `peoplehub_app` | the running API | `db_datareader` + `db_datawriter` on `peoplehub`. No schema changes. |
 
-Run this as a superuser (or the database owner), connected to the `peoplehub`
-database, on PostgreSQL. The passwords are psql variables, so they are not written
-in the script. Values given with `-v` show up in your shell history and the process
-list, so for production enter them with `\prompt` or `\set` inside an interactive
-psql session instead:
+Run this as `sa` (or another sysadmin), connected to the `peoplehub` database:
 
 ```sql
--- psql -d peoplehub -v migrator_password=... -v app_password=... -f roles.sql
-CREATE ROLE peoplehub_migrator LOGIN PASSWORD :'migrator_password';
-CREATE ROLE peoplehub_app LOGIN PASSWORD :'app_password';
+CREATE LOGIN peoplehub_migrator WITH PASSWORD = '<strong password>';
+CREATE LOGIN peoplehub_app WITH PASSWORD = '<strong password>';
 
-REVOKE ALL ON DATABASE peoplehub FROM PUBLIC;
-GRANT CONNECT ON DATABASE peoplehub TO peoplehub_migrator, peoplehub_app;
+USE peoplehub;
+CREATE USER peoplehub_migrator FOR LOGIN peoplehub_migrator;
+CREATE USER peoplehub_app FOR LOGIN peoplehub_app;
 
-REVOKE CREATE ON SCHEMA public FROM PUBLIC;
-GRANT USAGE, CREATE ON SCHEMA public TO peoplehub_migrator;
-GRANT USAGE ON SCHEMA public TO peoplehub_app;
-
--- Tables the migrator creates later give the app row access automatically.
-ALTER DEFAULT PRIVILEGES FOR ROLE peoplehub_migrator IN SCHEMA public
-  GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO peoplehub_app;
+ALTER ROLE db_ddladmin ADD MEMBER peoplehub_migrator;
+ALTER ROLE db_datawriter ADD MEMBER peoplehub_migrator;
+ALTER ROLE db_datareader ADD MEMBER peoplehub_app;
+ALTER ROLE db_datawriter ADD MEMBER peoplehub_app;
 ```
 
 Then:
 
-1. Run the migrations connected as `peoplehub_migrator`, so it owns the tables.
-2. Make the audit log append-only for the app, as the migrator, after the migration
-   created the table:
+1. Run the migrations with a connection string using `peoplehub_migrator`.
+2. Make the audit log append-only for the app, after the migration created the table:
 
    ```sql
-   REVOKE UPDATE, DELETE ON audit_logs FROM peoplehub_app;
+   DENY UPDATE, DELETE ON audit_logs TO peoplehub_app;
    ```
 
 3. Point `ConnectionStrings__PeopleHub` at `peoplehub_app`.
 
-Keys are `uuid` values made by the application, so there are no sequences to grant.
-
-Verified on 2026-12-02 in a throwaway `postgres:16` container: the app role can
-insert, update and delete rows in an ordinary table, and can insert into
-`audit_logs` but gets `permission denied` on update and delete there. It also
-gets `permission denied for schema public` on `CREATE TABLE` and
-`must be owner of table` on `DROP TABLE`. The `peoplehub_app` role was not
-checked against the running API.
-
-If the tables already exist and are owned by another user (for example the Compose
-`POSTGRES_USER`), either re-create them with the migrator, or run
-`REASSIGN OWNED BY <old_owner> TO peoplehub_migrator;`. The second was not tested here.
+Keys are `uniqueidentifier` values made by the application, so there are no
+identity/sequence grants to worry about.
 
 Because the role split means the API cannot change the schema, `APPLY_MIGRATIONS=true`
-only works with the migrator's connection string. Do not use the app role for it.
-
-SQL Server has no equivalent script here.
+only works with the migrator's connection string. Do not use the app login for it.
 
 ## TLS
 
 - **Browser/client to API:** the API listens on plain HTTP (`ASPNETCORE_URLS=http://+:8080`
   in the Dockerfile). There is no HTTPS or HSTS configuration in the code. Put a
   reverse proxy or load balancer in front that terminates TLS. Not set up in this repo.
-- **API to PostgreSQL:** the Compose connection string has no SSL setting, so
-  Npgsql uses its default and the link inside the Compose network is not verified. For
-  production, turn SSL on at the server (`ssl = on`, with `ssl_cert_file` and
-  `ssl_key_file`), and add `SSL Mode=VerifyFull` to the connection string with the CA
-  certificate trusted by the API container. Without `VerifyFull`, the client does not
-  check who it is talking to. Not tested here.
-- **API to SQL Server:** the `api-sqlserver` service in `docker-compose.yml` uses `Encrypt=True` with
+- **API to SQL Server:** the `api` service in `docker-compose.yml` uses `Encrypt=True` with
   `TrustServerCertificate=True`. That encrypts the link but accepts any certificate.
   It is for development only. In production use a certificate the API trusts and drop
   `TrustServerCertificate`.

@@ -14,18 +14,13 @@ permissions:
 
 jobs:
   test:
-    name: test (${{ matrix.provider }})
+    name: test
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    strategy:
-      fail-fast: false
-      matrix:
-        provider: [Postgres, SqlServer]
     env:
-      PEOPLEHUB_TEST_PROVIDER: ${{ matrix.provider }}
       DOTNET_NOLOGO: "true"
       DOTNET_CLI_TELEMETRY_OPTOUT: "true"
-      # Throwaway CI-only credential for ephemeral service containers.
+      # Throwaway CI-only credential for the ephemeral service container.
       CI_DB_PASSWORD: Ci-Passw0rd-Only!
     steps:
       - uses: actions/checkout@v4
@@ -34,15 +29,7 @@ jobs:
         with:
           dotnet-version: 8.0.x
 
-      - name: Start Postgres
-        if: matrix.provider == 'Postgres'
-        run: |
-          docker run -d --name db -p 5432:5432 -e POSTGRES_PASSWORD="$CI_DB_PASSWORD" \
-            --health-cmd "pg_isready -U postgres" --health-interval 5s --health-retries 20 postgres:16
-          echo "PEOPLEHUB_TEST_CONNECTION=Host=localhost;Port=5432;Database=peoplehub_test;Username=postgres;Password=$CI_DB_PASSWORD" >> "$GITHUB_ENV"
-
       - name: Start SQL Server
-        if: matrix.provider == 'SqlServer'
         run: |
           docker run -d --name db -p 1433:1433 -e ACCEPT_EULA=Y -e MSSQL_SA_PASSWORD="$CI_DB_PASSWORD" \
             --health-cmd "/opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa -P \"\$MSSQL_SA_PASSWORD\" -Q 'SELECT 1' -b -o /dev/null" \
@@ -78,24 +65,14 @@ jobs:
           fi
 
   migration-drift:
-    name: migration drift (${{ matrix.provider }})
+    name: migration drift
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - provider: Postgres
-            project: src/PeopleHub.Data.Migrations.Postgres
-            # Design-time only: the check compares models and never opens a connection.
-            connection: "Host=localhost;Database=drift;Username=drift;Password=drift"
-          - provider: SqlServer
-            project: src/PeopleHub.Data.Migrations.SqlServer
-            connection: "Server=localhost;Database=drift;User Id=drift;Password=drift;TrustServerCertificate=True"
     env:
       DOTNET_NOLOGO: "true"
       DOTNET_CLI_TELEMETRY_OPTOUT: "true"
-      PEOPLEHUB_CONNECTION: ${{ matrix.connection }}
+      # Design-time only: the check compares models and never opens a connection.
+      PEOPLEHUB_CONNECTION: "Server=localhost;Database=drift;User Id=drift;Password=drift;TrustServerCertificate=True"
     steps:
       - uses: actions/checkout@v4
 
@@ -107,7 +84,7 @@ jobs:
         run: dotnet tool install --global dotnet-ef --version "8.*"
 
       - name: Fail if the model has changes without a migration
-        run: dotnet ef migrations has-pending-model-changes --project "${{ matrix.project }}"
+        run: dotnet ef migrations has-pending-model-changes --project "src/PeopleHub.Data.Migrations.SqlServer"
 
   web:
     name: web (lint, build)
@@ -151,12 +128,7 @@ jobs:
           fi
           docker build -t peoplehub-web:ci web
 
-      - name: Validate compose files
+      - name: Validate compose file
         env:
-          POSTGRES_DB: ci
-          POSTGRES_USER: ci
-          POSTGRES_PASSWORD: ci-only
           MSSQL_SA_PASSWORD: Ci-Passw0rd-Only!
-        run: |
-          docker compose --profile postgres config --quiet
-          docker compose --profile sqlserver config --quiet
+        run: docker compose config --quiet

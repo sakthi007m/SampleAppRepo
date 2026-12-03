@@ -6,7 +6,6 @@ import { DataTable, type Column } from "@/components/data-table";
 import { useToast } from "@/components/toast";
 import { Button, Card, EmptyState, Field, PageHeader, StatusBadge, inputClass } from "@/components/ui";
 import { api, type PayrollRun, type Payslip } from "@/lib/api";
-import { isHrOrAdmin } from "@/lib/auth";
 import { fullName, usePaged, useQuery } from "@/lib/hooks";
 
 const money = (value: number) => value.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -32,7 +31,7 @@ function Payslips({ run }: { run: PayrollRun }) {
 }
 
 export default function PayrollPage() {
-  const { role } = useAuth();
+  const { can } = useAuth();
   const toast = useToast();
   const now = new Date();
   const [year, setYear] = useState(String(now.getFullYear()));
@@ -42,7 +41,7 @@ export default function PayrollPage() {
   const load = useCallback((page: number, pageSize: number) => api.listPayrollRuns({ page, pageSize }), []);
   const runs = usePaged(load, "all");
 
-  if (!isHrOrAdmin(role)) {
+  if (!can("payroll.manage")) {
     return (
       <>
         <PageHeader title="Payroll" />

@@ -11,8 +11,6 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "PeopleHub.IntegrationTests"
 EndProject
 Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "src", "src", "{827E0CD3-B72D-47B6-A68D-7590B98EB39B}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "PeopleHub.Data.Migrations.Postgres", "src\PeopleHub.Data.Migrations.Postgres\PeopleHub.Data.Migrations.Postgres.csproj", "{9DBA7BF4-F358-4695-A130-15D7835CB419}"
-EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "PeopleHub.Data.Migrations.SqlServer", "src\PeopleHub.Data.Migrations.SqlServer\PeopleHub.Data.Migrations.SqlServer.csproj", "{BEB83963-E6D0-4E91-926F-EA162CAFC4F3}"
 EndProject
 Global
@@ -61,18 +59,6 @@ Global
 		{A1B2C3D4-0003-4000-8000-000000000003}.Release|x64.Build.0 = Release|Any CPU
 		{A1B2C3D4-0003-4000-8000-000000000003}.Release|x86.ActiveCfg = Release|Any CPU
 		{A1B2C3D4-0003-4000-8000-000000000003}.Release|x86.Build.0 = Release|Any CPU
-		{9DBA7BF4-F358-4695-A130-15D7835CB419}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
-		{9DBA7BF4-F358-4695-A130-15D7835CB419}.Debug|Any CPU.Build.0 = Debug|Any CPU
-		{9DBA7BF4-F358-4695-A130-15D7835CB419}.Debug|x64.ActiveCfg = Debug|Any CPU
-		{9DBA7BF4-F358-4695-A130-15D7835CB419}.Debug|x64.Build.0 = Debug|Any CPU
-		{9DBA7BF4-F358-4695-A130-15D7835CB419}.Debug|x86.ActiveCfg = Debug|Any CPU
-		{9DBA7BF4-F358-4695-A130-15D7835CB419}.Debug|x86.Build.0 = Debug|Any CPU
-		{9DBA7BF4-F358-4695-A130-15D7835CB419}.Release|Any CPU.ActiveCfg = Release|Any CPU
-		{9DBA7BF4-F358-4695-A130-15D7835CB419}.Release|Any CPU.Build.0 = Release|Any CPU
-		{9DBA7BF4-F358-4695-A130-15D7835CB419}.Release|x64.ActiveCfg = Release|Any CPU
-		{9DBA7BF4-F358-4695-A130-15D7835CB419}.Release|x64.Build.0 = Release|Any CPU
-		{9DBA7BF4-F358-4695-A130-15D7835CB419}.Release|x86.ActiveCfg = Release|Any CPU
-		{9DBA7BF4-F358-4695-A130-15D7835CB419}.Release|x86.Build.0 = Release|Any CPU
 		{BEB83963-E6D0-4E91-926F-EA162CAFC4F3}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
 		{BEB83963-E6D0-4E91-926F-EA162CAFC4F3}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{BEB83963-E6D0-4E91-926F-EA162CAFC4F3}.Debug|x64.ActiveCfg = Debug|Any CPU
@@ -90,7 +76,6 @@ Global
 		HideSolutionNode = FALSE
 	EndGlobalSection
 	GlobalSection(NestedProjects) = preSolution
-		{9DBA7BF4-F358-4695-A130-15D7835CB419} = {827E0CD3-B72D-47B6-A68D-7590B98EB39B}
 		{BEB83963-E6D0-4E91-926F-EA162CAFC4F3} = {827E0CD3-B72D-47B6-A68D-7590B98EB39B}
 	EndGlobalSection
 EndGlobal

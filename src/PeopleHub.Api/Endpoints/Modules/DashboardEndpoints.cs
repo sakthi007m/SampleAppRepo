@@ -1,6 +1,8 @@
 using System.Security.Claims;
 using PeopleHub.Api.Auth;
 using PeopleHub.Data.Modules.Dashboards;
+using PeopleHub.Data.Modules.Identity;
+using PeopleHub.Data.Providers;
 
 namespace PeopleHub.Api.Endpoints.Modules;
 
@@ -15,15 +17,15 @@ public static class DashboardEndpoints
         group.MapGet("/hr", async (IDashboardService svc, CancellationToken ct) => Results.Ok(await svc.GetHrAsync(ct)))
             .WithSummary("HR dashboard: headcount, joiners, leave today, pending approvals, departments, 14-day attendance trend")
             .Produces<HrDashboard>()
-            .RequireAuthorization(PeopleHubPolicies.HrOrAdmin);
+            .RequireAuthorization(PermissionCatalog.DashboardsHrView);
 
         group.MapGet("/employee/{employeeId:guid}", async (
-                Guid employeeId, ClaimsPrincipal user, AuthOptions auth, IDashboardService svc, CancellationToken ct) =>
+                Guid employeeId, ClaimsPrincipal user, AuthOptions auth, IPermissionResolver permissions, IDashboardService svc, CancellationToken ct) =>
             {
                 // Net pay is shown only when the caller's employee_id claim matches. With Auth disabled the dashboard stays
                 // open to anyone (no identity to enforce), but no caller can match, so net pay is never exposed.
                 bool isOwner = ClaimEquals(user, employeeId);
-                bool isHr = user.IsInRole(PeopleHubRoles.Admin) || user.IsInRole(PeopleHubRoles.HR);
+                bool isHr = await HasDashboardsHrView(user, permissions, ct);
                 if (auth.Enabled && !isOwner && !isHr)
                 {
                     throw new UnauthorizedAccessException("Only the employee, HR or Admin can view this dashboard.");
@@ -38,9 +40,9 @@ public static class DashboardEndpoints
             .RequireAuthorization(PeopleHubPolicies.Authenticated);
 
         group.MapGet("/manager/{managerId:guid}", async (
-                Guid managerId, ClaimsPrincipal user, AuthOptions auth, IDashboardService svc, CancellationToken ct) =>
+                Guid managerId, ClaimsPrincipal user, AuthOptions auth, IPermissionResolver permissions, IDashboardService svc, CancellationToken ct) =>
             {
-                bool isHr = user.IsInRole(PeopleHubRoles.Admin) || user.IsInRole(PeopleHubRoles.HR);
+                bool isHr = await HasDashboardsHrView(user, permissions, ct);
                 if (auth.Enabled && !isHr && !ClaimEquals(user, managerId))
                 {
                     throw new UnauthorizedAccessException("Managers can only view their own dashboard.");
@@ -51,16 +53,27 @@ public static class DashboardEndpoints
             .Produces<ManagerDashboard>()
             .ProducesProblem(StatusCodes.Status403Forbidden)
             .ProducesProblem(StatusCodes.Status404NotFound)
-            .RequireAuthorization(PeopleHubPolicies.ManagerOrAbove);
+            .RequireAuthorization(PeopleHubPolicies.Authenticated);
 
         group.MapGet("/finance", async (IDashboardService svc, CancellationToken ct) => Results.Ok(await svc.GetFinanceAsync(ct)))
             .WithSummary("Finance dashboard: latest payroll run, pending payroll approvals, expense reimbursements pending")
             .Produces<FinanceDashboard>()
-            .RequireAuthorization(PeopleHubPolicies.HrOrAdmin);
+            .RequireAuthorization(PermissionCatalog.DashboardsFinanceView);
 
         return routes;
     }
 
     private static bool ClaimEquals(ClaimsPrincipal user, Guid employeeId) =>
         Guid.TryParse(user.FindFirst(EmployeeIdClaim)?.Value, out Guid claimed) && claimed == employeeId;
+
+    private static async Task<bool> HasDashboardsHrView(ClaimsPrincipal user, IPermissionResolver permissions, CancellationToken ct)
+    {
+        if (!Guid.TryParse(user.FindFirst(PermissionAuthorizationHandler.RoleIdClaimType)?.Value, out var roleId)
+            || !Guid.TryParse(user.FindFirst(HttpCurrentTenantService.TenantClaimType)?.Value, out var tenantId))
+        {
+            return false;
+        }
+        var granted = await permissions.GetPermissionsAsync(tenantId, roleId, ct);
+        return granted.Contains(PermissionCatalog.DashboardsHrView);
+    }
 }

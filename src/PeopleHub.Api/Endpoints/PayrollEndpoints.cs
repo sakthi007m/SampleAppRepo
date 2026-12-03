@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using PeopleHub.Api.Auth;
 using PeopleHub.Data;
 using PeopleHub.Data.Entities;
+using PeopleHub.Data.Modules.Identity;
 using PeopleHub.Data.Services;
 using static PeopleHub.Api.Endpoints.EndpointSupport;
 
@@ -52,7 +53,7 @@ public static class PayrollEndpoints
             .Produces<PagedResponse<SalaryStructureResponse>>()
             .ProducesProblem(StatusCodes.Status400BadRequest)
             .ProducesProblem(StatusCodes.Status404NotFound)
-            .RequireAuthorization(PeopleHubPolicies.HrOrAdmin);
+            .RequireAuthorization(PermissionCatalog.PayrollManage);
 
         routes.MapPost("/api/employees/{employeeId:guid}/salary-structures", async (
                 Guid employeeId, SetSalaryStructureRequest request, PeopleHubDbContext db, CancellationToken ct) =>
@@ -94,7 +95,7 @@ public static class PayrollEndpoints
             .ProducesProblem(StatusCodes.Status400BadRequest)
             .ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status409Conflict)
-            .RequireAuthorization(PeopleHubPolicies.HrOrAdmin);
+            .RequireAuthorization(PermissionCatalog.PayrollManage);
 
         runs.MapPost("/", async (RunPayrollRequest request, IPayrollService service, PeopleHubDbContext db, CancellationToken ct) =>
             {
@@ -107,7 +108,7 @@ public static class PayrollEndpoints
             .Produces<PayrollRunResponse>(StatusCodes.Status201Created)
             .ProducesProblem(StatusCodes.Status400BadRequest)
             .ProducesProblem(StatusCodes.Status409Conflict)
-            .RequireAuthorization(PeopleHubPolicies.HrOrAdmin);
+            .RequireAuthorization(PermissionCatalog.PayrollManage);
 
         runs.MapGet("/", async (int? year, PayrollRunStatus? status, int? page, int? pageSize, PeopleHubDbContext db, CancellationToken ct) =>
             {
@@ -127,7 +128,7 @@ public static class PayrollEndpoints
             .WithSummary("List payroll runs, newest period first; filter by year and status (paged)")
             .Produces<PagedResponse<PayrollRunResponse>>()
             .ProducesProblem(StatusCodes.Status400BadRequest)
-            .RequireAuthorization(PeopleHubPolicies.HrOrAdmin);
+            .RequireAuthorization(PermissionCatalog.PayrollManage);
 
         runs.MapGet("/{id:guid}", async (Guid id, PeopleHubDbContext db, CancellationToken ct) =>
             {
@@ -138,7 +139,7 @@ public static class PayrollEndpoints
             .WithSummary("Get a payroll run")
             .Produces<PayrollRunResponse>()
             .ProducesProblem(StatusCodes.Status404NotFound)
-            .RequireAuthorization(PeopleHubPolicies.HrOrAdmin);
+            .RequireAuthorization(PermissionCatalog.PayrollManage);
 
         runs.MapGet("/{id:guid}/payslips", async (Guid id, int? page, int? pageSize, PeopleHubDbContext db, CancellationToken ct) =>
             {
@@ -152,7 +153,7 @@ public static class PayrollEndpoints
             .Produces<PagedResponse<PayslipResponse>>()
             .ProducesProblem(StatusCodes.Status400BadRequest)
             .ProducesProblem(StatusCodes.Status404NotFound)
-            .RequireAuthorization(PeopleHubPolicies.HrOrAdmin);
+            .RequireAuthorization(PermissionCatalog.PayrollManage);
 
         routes.MapGet("/api/employees/{employeeId:guid}/payslips", async (
                 Guid employeeId, int? page, int? pageSize, PeopleHubDbContext db, CancellationToken ct) =>
@@ -169,7 +170,7 @@ public static class PayrollEndpoints
             .Produces<PagedResponse<PayslipResponse>>()
             .ProducesProblem(StatusCodes.Status400BadRequest)
             .ProducesProblem(StatusCodes.Status404NotFound)
-            .RequireAuthorization(PeopleHubPolicies.HrOrAdmin);
+            .RequireAuthorization(PermissionCatalog.PayrollManage);
 
         routes.MapGet("/api/payslips/{id:guid}", async (Guid id, PeopleHubDbContext db, CancellationToken ct) =>
             {
@@ -181,7 +182,7 @@ public static class PayrollEndpoints
             .WithSummary("Get a payslip")
             .Produces<PayslipResponse>()
             .ProducesProblem(StatusCodes.Status404NotFound)
-            .RequireAuthorization(PeopleHubPolicies.HrOrAdmin);
+            .RequireAuthorization(PermissionCatalog.PayrollManage);
 
         return routes;
     }

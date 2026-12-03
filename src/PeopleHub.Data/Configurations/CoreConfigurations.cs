@@ -12,7 +12,7 @@ public sealed class DepartmentConfiguration : IEntityTypeConfiguration<Departmen
         builder.Property(x => x.Name).HasMaxLength(150).IsRequired();
         builder.Property(x => x.Description).HasMaxLength(1000);
         builder.Property(x => x.UpdatedAt).IsRequired();
-        builder.HasIndex(x => x.Name).IsUnique();
+        builder.HasIndex(x => new { x.TenantId, x.Name }).IsUnique();
     }
 }
 
@@ -23,7 +23,7 @@ public sealed class DesignationConfiguration : IEntityTypeConfiguration<Designat
         builder.ConfigureBase();
         builder.Property(x => x.Title).HasMaxLength(150).IsRequired();
         builder.Property(x => x.UpdatedAt).IsRequired();
-        builder.HasIndex(x => x.Title).IsUnique();
+        builder.HasIndex(x => new { x.TenantId, x.Title }).IsUnique();
         builder.ToTable(t => t.HasCheckConstraint("ck_designations_level_nonnegative", "level >= 0"));
     }
 }
@@ -33,7 +33,6 @@ public sealed class EmployeeConfiguration : IEntityTypeConfiguration<Employee>
     public void Configure(EntityTypeBuilder<Employee> builder)
     {
         builder.ConfigureBase();
-        builder.ConfigureVersion();
         builder.Property(x => x.Code).HasMaxLength(30).IsRequired();
         builder.Property(x => x.FirstName).HasMaxLength(100).IsRequired();
         builder.Property(x => x.LastName).HasMaxLength(100).IsRequired();
@@ -42,8 +41,8 @@ public sealed class EmployeeConfiguration : IEntityTypeConfiguration<Employee>
         builder.Property(x => x.UpdatedAt).IsRequired();
         builder.StringEnum(x => x.Status);
 
-        builder.HasIndex(x => x.Email).IsUnique();
-        builder.HasIndex(x => x.Code).IsUnique();
+        builder.HasIndex(x => new { x.TenantId, x.Email }).IsUnique();
+        builder.HasIndex(x => new { x.TenantId, x.Code }).IsUnique();
         builder.HasIndex(x => x.Status);
 
         builder.ForeignKey<Employee, Department>(x => x.DepartmentId);

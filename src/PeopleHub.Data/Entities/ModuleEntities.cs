@@ -41,7 +41,6 @@ public class ReviewCycle : AuditableEntity, IVersioned
     public DateOnly PeriodEnd { get; set; }
     public DateOnly SelfAssessmentDueOn { get; set; }
     public DateOnly ManagerReviewDueOn { get; set; }
-    public uint Version { get; set; }
 }
 
 public class NotificationPreference : AuditableEntity
@@ -80,6 +79,38 @@ public class Holiday : AuditableEntity
     public string? Location { get; set; }
 }
 
+/// <summary>A named shift (e.g. "Day Shift 9-5"); tenants define their own instead of one fixed
+/// shift baked into the attendance rules.</summary>
+public class ShiftPattern : AuditableEntity
+{
+    public string Name { get; set; } = string.Empty;
+    public TimeOnly StartTime { get; set; }
+    public TimeOnly EndTime { get; set; }
+
+    /// <summary>Minutes after StartTime before a check-in counts as late.</summary>
+    public int GraceMinutes { get; set; }
+}
+
+/// <summary>Which shift an employee is on, for a date range (open-ended if EffectiveTo is null).</summary>
+public class EmployeeShiftAssignment : AuditableEntity
+{
+    public Guid EmployeeId { get; set; }
+    public Guid ShiftPatternId { get; set; }
+    public DateOnly EffectiveFrom { get; set; }
+    public DateOnly? EffectiveTo { get; set; }
+}
+
+/// <summary>Tenant-defined leave accrual/carry-forward rule for one leave type, optionally narrowed
+/// to one designation (null = the default policy for that leave type).</summary>
+public class LeavePolicy : AuditableEntity
+{
+    public Guid LeaveTypeId { get; set; }
+    public Guid? DesignationId { get; set; }
+    public decimal AccrualDaysPerYear { get; set; }
+    public decimal MaxCarryForwardDays { get; set; }
+    public decimal MaxBalanceDays { get; set; }
+}
+
 public class Offer : AuditableEntity
 {
     public Guid JobApplicationId { get; set; }
@@ -98,6 +129,25 @@ public class OnboardingChecklist : AuditableEntity
 }
 
 public class OnboardingTask : AuditableEntity
+{
+    public Guid ChecklistId { get; set; }
+    public string Title { get; set; } = string.Empty;
+    public string? Description { get; set; }
+    public Guid? AssigneeId { get; set; }
+    public DateOnly? DueDate { get; set; }
+    public OnboardingTaskStatus Status { get; set; } = OnboardingTaskStatus.Pending;
+    public DateTimeOffset? CompletedAt { get; set; }
+}
+
+/// <summary>Mirrors OnboardingChecklist; auto-created when an employee's TerminationDate is set.</summary>
+public class OffboardingChecklist : AuditableEntity
+{
+    public Guid EmployeeId { get; set; }
+    public string Title { get; set; } = string.Empty;
+}
+
+/// <summary>Mirrors OnboardingTask; reuses OnboardingTaskStatus.</summary>
+public class OffboardingTask : AuditableEntity
 {
     public Guid ChecklistId { get; set; }
     public string Title { get; set; } = string.Empty;

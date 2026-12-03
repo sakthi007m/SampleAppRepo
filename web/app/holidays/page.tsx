@@ -7,13 +7,12 @@ import { DataTable, type Column } from "@/components/data-table";
 import { useToast } from "@/components/toast";
 import { Button, Card, Field, PageHeader, inputClass } from "@/components/ui";
 import { api, type Holiday } from "@/lib/api";
-import { isHrOrAdmin } from "@/lib/auth";
 import { useQuery } from "@/lib/hooks";
 
 export default function HolidaysPage() {
-  const { role } = useAuth();
+  const { can } = useAuth();
   const toast = useToast();
-  const canEdit = isHrOrAdmin(role);
+  const canEdit = can("holidays.manage");
   const [year, setYear] = useState(new Date().getFullYear());
   const fetcher = useCallback(() => api.listHolidays(year), [year]);
   const list = useQuery(fetcher);

@@ -6,7 +6,6 @@ import { DataTable, type Column } from "@/components/data-table";
 import { useToast } from "@/components/toast";
 import { Button, Card, ErrorAlert, Field, PageHeader, Spinner, StatusBadge, inputClass } from "@/components/ui";
 import { ApiError, api, type Asset, type AssetAssignment, type AssetStatus } from "@/lib/api";
-import { isHrOrAdmin } from "@/lib/auth";
 import { fullName, useDebounced, usePaged, useQuery } from "@/lib/hooks";
 
 const money = (value: number) => value.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -252,8 +251,8 @@ function AssetDetail({ assetId, canEdit, onChanged }: { assetId: string; canEdit
 }
 
 export default function AssetsPage() {
-  const { role } = useAuth();
-  const canEdit = isHrOrAdmin(role);
+  const { can } = useAuth();
+  const canEdit = can("assets.manage");
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState("");
   const [category, setCategory] = useState("");

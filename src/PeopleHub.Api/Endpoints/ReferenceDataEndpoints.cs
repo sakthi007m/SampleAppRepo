@@ -76,6 +76,8 @@ public sealed record CreateProjectAssignmentRequest(
 public sealed record ProjectAssignmentResponse(
     Guid Id, Guid ProjectId, Guid EmployeeId, string? Role, decimal AllocationPercent, DateOnly StartDate, DateOnly? EndDate);
 
+public sealed record OrgChartNode(Guid Id, string Code, string FullName, IReadOnlyList<OrgChartNode> DirectReports);
+
 /// <summary>Organization, people and project endpoints.</summary>
 public static partial class ReferenceDataEndpoints
 {
@@ -85,6 +87,7 @@ public static partial class ReferenceDataEndpoints
         MapDesignations(routes.MapGroup("/api/designations").WithTags("Designations"));
         MapEmployees(routes.MapGroup("/api/employees").WithTags("Employees"));
         MapProjects(routes.MapGroup("/api/projects").WithTags("Projects"));
+        MapOrgChart(routes);
         return routes;
     }
 

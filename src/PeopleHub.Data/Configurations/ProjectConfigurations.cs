@@ -16,7 +16,7 @@ public sealed class ProjectConfiguration : IEntityTypeConfiguration<Project>
         builder.Property(x => x.UpdatedAt).IsRequired();
         builder.StringEnum(x => x.Status);
 
-        builder.HasIndex(x => x.Code).IsUnique();
+        builder.HasIndex(x => new { x.TenantId, x.Code }).IsUnique();
         builder.HasIndex(x => x.Status);
 
         builder.ForeignKey<Project, Employee>(x => x.ManagerId);
@@ -59,9 +59,7 @@ public sealed class ProjectTaskConfiguration : IEntityTypeConfiguration<ProjectT
         builder.Property(x => x.Title).HasMaxLength(250).IsRequired();
         builder.Property(x => x.Description).HasMaxLength(4000);
         builder.Property(x => x.EstimatedHours).HasColumnType(SqlTypes.Hours);
-        builder.Property(x => x.UpdatedAt).IsRequired();
-        builder.ConfigureVersion();
-        builder.StringEnum(x => x.Status);
+        builder.Property(x => x.UpdatedAt).IsRequired();        builder.StringEnum(x => x.Status);
         builder.StringEnum(x => x.Priority);
         // ValueGeneratedNever so an explicit Low (the enum's CLR default) is written instead of the database default.
         builder.Property(x => x.Priority).HasDefaultValue(TaskPriority.Medium).ValueGeneratedNever();
@@ -87,7 +85,6 @@ public sealed class TimesheetConfiguration : IEntityTypeConfiguration<Timesheet>
     public void Configure(EntityTypeBuilder<Timesheet> builder)
     {
         builder.ConfigureBase();
-        builder.ConfigureVersion();
         builder.Property(x => x.UpdatedAt).IsRequired();
         builder.StringEnum(x => x.Status);
 

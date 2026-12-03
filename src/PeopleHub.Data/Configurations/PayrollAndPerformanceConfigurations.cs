@@ -34,14 +34,13 @@ public sealed class PayrollRunConfiguration : IEntityTypeConfiguration<PayrollRu
     public void Configure(EntityTypeBuilder<PayrollRun> builder)
     {
         builder.ConfigureBase();
-        builder.ConfigureVersion();
         builder.Property(x => x.TotalGross).HasColumnType(SqlTypes.Money);
         builder.Property(x => x.TotalNet).HasColumnType(SqlTypes.Money);
         builder.Property(x => x.UpdatedAt).IsRequired();
         builder.StringEnum(x => x.Status);
 
         builder.HasIndex(x => x.Status);
-        builder.HasIndex(x => new { x.PeriodStart, x.PeriodEnd })
+        builder.HasIndex(x => new { x.TenantId, x.PeriodStart, x.PeriodEnd })
             .IsUnique()
             .HasDatabaseName("ux_payroll_runs_period_active")
             .HasFilter("\"status\" <> 'Cancelled'");
@@ -59,7 +58,6 @@ public sealed class PayslipConfiguration : IEntityTypeConfiguration<Payslip>
     public void Configure(EntityTypeBuilder<Payslip> builder)
     {
         builder.ConfigureBase();
-        builder.ConfigureVersion();
         builder.Property(x => x.Gross).HasColumnType(SqlTypes.Money);
         builder.Property(x => x.Deductions).HasColumnType(SqlTypes.Money);
         builder.Property(x => x.Tax).HasColumnType(SqlTypes.Money);
@@ -83,7 +81,6 @@ public sealed class PerformanceReviewConfiguration : IEntityTypeConfiguration<Pe
     public void Configure(EntityTypeBuilder<PerformanceReview> builder)
     {
         builder.ConfigureBase();
-        builder.ConfigureVersion();
         builder.Property(x => x.SelfAssessment).HasMaxLength(2000);
         builder.Property(x => x.ManagerFeedback).HasMaxLength(2000);
         builder.Property(x => x.Rating).HasColumnType("numeric(4,2)");
@@ -115,7 +112,6 @@ public sealed class GoalConfiguration : IEntityTypeConfiguration<Goal>
     public void Configure(EntityTypeBuilder<Goal> builder)
     {
         builder.ConfigureBase();
-        builder.ConfigureVersion();
         builder.Property(x => x.Title).HasMaxLength(250).IsRequired();
         builder.Property(x => x.Description).HasMaxLength(4000);
         builder.Property(x => x.ProgressPercent).HasColumnType(SqlTypes.Rate);

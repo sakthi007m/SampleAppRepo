@@ -49,6 +49,7 @@ public static class AttendanceModule
         services.TryAddSingleton(TimeProvider.System);
         services.AddScoped<IAttendanceService, AttendanceService>();
         services.AddScoped<IHolidayService, HolidayService>();
+        services.AddScoped<IShiftService, ShiftService>();
         return services;
     }
 }

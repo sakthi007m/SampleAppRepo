@@ -3,18 +3,17 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { navFor } from "@/lib/nav";
-import type { Role } from "@/lib/auth";
 
 interface SidebarProps {
-  role: Role;
+  can: (code: string) => boolean;
   collapsed: boolean;
   mobileOpen: boolean;
   onNavigate: () => void;
 }
 
-export function Sidebar({ role, collapsed, mobileOpen, onNavigate }: SidebarProps) {
+export function Sidebar({ can, collapsed, mobileOpen, onNavigate }: SidebarProps) {
   const pathname = usePathname();
-  const groups = navFor(role);
+  const groups = navFor(can);
 
   return (
     <aside

@@ -1,10 +1,7 @@
-# Provider selection is profile based:
-#   docker compose --profile postgres up --build -d     (default; COMPOSE_PROFILES=postgres in .env does the same)
-#   docker compose --profile sqlserver up --build -d
-# Each profile starts its database, the matching API service and the web frontend.
-# Both API services carry the network alias "api", which is what the web service targets.
+# SQL Server is the only supported database. `docker compose up --build -d` starts the database,
+# the API, and the web frontend. The API service carries the network alias "api", which is what
+# the web service targets.
 x-api-environment: &api-environment
-  Database__Provider: ${DB_PROVIDER:-Postgres}
   APPLY_MIGRATIONS: ${APPLY_MIGRATIONS:-false}
   ASPNETCORE_ENVIRONMENT: ${ASPNETCORE_ENVIRONMENT:-Production}
   Auth__Enabled: ${Auth__Enabled:-false}
@@ -28,44 +25,8 @@ x-api-healthcheck: &api-healthcheck
   start_period: 15s
 
 services:
-  postgres:
-    profiles: ["postgres"]
-    image: postgres:16
-    restart: unless-stopped
-    environment:
-      POSTGRES_DB: ${POSTGRES_DB:?required}
-      POSTGRES_USER: ${POSTGRES_USER:?required}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?required}
-    volumes:
-      - peoplehub_pgdata:/var/lib/postgresql/data
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
-      interval: 5s
-      timeout: 5s
-      retries: 10
-
-  api-postgres:
-    profiles: ["postgres"]
-    build:
-      context: .
-      dockerfile: src/PeopleHub.Api/Dockerfile
-    restart: unless-stopped
-    depends_on:
-      postgres:
-        condition: service_healthy
-    environment:
-      <<: *api-environment
-      ConnectionStrings__PeopleHub: "Host=postgres;Port=5432;Database=${POSTGRES_DB:?required};Username=${POSTGRES_USER:?required};Password=${POSTGRES_PASSWORD:?required}"
-    ports:
-      - "${API_PORT:-8080}:8080"
-    healthcheck: *api-healthcheck
-    networks:
-      default:
-        aliases: [api]
-
   # One-shot: named volumes are created root-owned, but SQL Server 2022 runs as uid 10001.
   sqlserver-init:
-    profiles: ["sqlserver"]
     image: mcr.microsoft.com/mssql/server:2022-latest
     user: "0:0"
     entrypoint: ["sh", "-c", "chown -R 10001:0 /var/opt/mssql/data /var/opt/mssql/backup"]
@@ -75,7 +36,6 @@ services:
       - peoplehub_mssqlbackup:/var/opt/mssql/backup
 
   sqlserver:
-    profiles: ["sqlserver"]
     depends_on:
       sqlserver-init:
         condition: service_completed_successfully
@@ -95,8 +55,7 @@ services:
       retries: 12
       start_period: 20s
 
-  api-sqlserver:
-    profiles: ["sqlserver"]
+  api:
     build:
       context: .
       dockerfile: src/PeopleHub.Api/Dockerfile
@@ -106,7 +65,6 @@ services:
         condition: service_healthy
     environment:
       <<: *api-environment
-      Database__Provider: SqlServer
       ConnectionStrings__PeopleHub: "Server=sqlserver,1433;Database=${MSSQL_DB:-peoplehub};User Id=sa;Password=${MSSQL_SA_PASSWORD:?required};TrustServerCertificate=True;Encrypt=True"
     ports:
       - "${API_PORT:-8080}:8080"
@@ -118,13 +76,15 @@ services:
   # Expects web/Dockerfile (multi-stage Next.js standalone build). next.config.mjs reads
   # API_BASE_URL when it builds the /api rewrite, so it is passed as a build arg as well.
   web:
-    profiles: ["postgres", "sqlserver"]
     build:
       context: ./web
       dockerfile: Dockerfile
       args:
         API_BASE_URL: http://api:8080
     restart: unless-stopped
+    depends_on:
+      api:
+        condition: service_healthy
     environment:
       API_BASE_URL: http://api:8080
       HOSTNAME: 0.0.0.0
@@ -139,6 +99,5 @@ services:
       start_period: 20s
 
 volumes:
-  peoplehub_pgdata:
   peoplehub_mssqldata:
   peoplehub_mssqlbackup:

@@ -7,12 +7,11 @@ import { useAuth } from "@/components/auth-provider";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { useToast } from "@/components/toast";
 import { Button, Card, EmptyState, ErrorAlert, Field, PageHeader, Spinner, Table, cellClass, inputClass } from "@/components/ui";
-import { isHrOrAdmin } from "@/lib/auth";
 
 export default function DesignationsPage() {
   const toast = useToast();
-  const { role } = useAuth();
-  const canEdit = isHrOrAdmin(role);
+  const { can } = useAuth();
+  const canEdit = can("designations.manage");
   const { data, error, loading, reload } = useQuery(api.listDesignations);
   const [editing, setEditing] = useState<Designation | null>(null);
   const [title, setTitle] = useState("");

@@ -473,7 +473,7 @@ public sealed class PayrollAndAssetTests : DatabaseTestBase
     [Fact]
     public void DependencyInjection_ResolvesServices()
     {
-        var sp = new ServiceCollection().AddPeopleHubData(Fixture.Provider, Fixture.ConnectionString).BuildServiceProvider();
+        var sp = new ServiceCollection().AddPeopleHubData(Fixture.ConnectionString).BuildServiceProvider();
         using var scope = sp.CreateScope();
         scope.ServiceProvider.GetRequiredService<ILeaveService>().Should().NotBeNull();
         scope.ServiceProvider.GetRequiredService<IPayrollService>().Should().NotBeNull();

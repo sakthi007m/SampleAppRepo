@@ -20,7 +20,6 @@ public class PayrollRun : AuditableEntity, IVersioned
     public decimal TotalGross { get; set; }
     public decimal TotalNet { get; set; }
     public DateTimeOffset? ProcessedAt { get; set; }
-    public uint Version { get; set; }
 }
 
 public class Payslip : AuditableEntity, IVersioned
@@ -32,5 +31,4 @@ public class Payslip : AuditableEntity, IVersioned
     public decimal Tax { get; set; }
     public decimal Net { get; set; }
     public PayslipStatus Status { get; set; } = PayslipStatus.Draft;
-    public uint Version { get; set; }
 }

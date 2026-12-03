@@ -2,6 +2,7 @@ using System.ComponentModel.DataAnnotations;
 using System.Security.Claims;
 using PeopleHub.Api.Auth;
 using PeopleHub.Data.Entities;
+using PeopleHub.Data.Modules.Identity;
 using PeopleHub.Data.Modules.Recruitment;
 
 namespace PeopleHub.Api.Endpoints.Modules;
@@ -78,7 +79,7 @@ public static class RecruitmentEndpoints
             .Produces<JobOpeningView>(StatusCodes.Status201Created)
             .ProducesProblem(StatusCodes.Status400BadRequest)
             .ProducesProblem(StatusCodes.Status404NotFound)
-            .RequireAuthorization(PeopleHubPolicies.HrOrAdmin);
+            .RequireAuthorization(PermissionCatalog.RecruitmentManage);
 
         g.MapGet("/", async (JobOpeningStatus? status, Guid? departmentId, string? search, int? page, int? pageSize,
                 IJobOpeningService svc, CancellationToken ct) =>
@@ -104,19 +105,19 @@ public static class RecruitmentEndpoints
             .WithSummary("Update a Draft or Open job opening")
             .Produces<JobOpeningView>()
             .ProducesProblem(StatusCodes.Status409Conflict)
-            .RequireAuthorization(PeopleHubPolicies.HrOrAdmin);
+            .RequireAuthorization(PermissionCatalog.RecruitmentManage);
 
         g.MapPost("/{id:guid}/open", async (Guid id, IJobOpeningService svc, CancellationToken ct) => Results.Ok(await svc.OpenAsync(id, ct)))
             .WithSummary("Open a Draft job opening")
             .Produces<JobOpeningView>()
             .ProducesProblem(StatusCodes.Status409Conflict)
-            .RequireAuthorization(PeopleHubPolicies.HrOrAdmin);
+            .RequireAuthorization(PermissionCatalog.RecruitmentManage);
 
         g.MapPost("/{id:guid}/close", async (Guid id, IJobOpeningService svc, CancellationToken ct) => Results.Ok(await svc.CloseAsync(id, ct)))
             .WithSummary("Close an Open job opening")
             .Produces<JobOpeningView>()
             .ProducesProblem(StatusCodes.Status409Conflict)
-            .RequireAuthorization(PeopleHubPolicies.HrOrAdmin);
+            .RequireAuthorization(PermissionCatalog.RecruitmentManage);
 
         g.MapDelete("/{id:guid}", async (Guid id, IJobOpeningService svc, CancellationToken ct) =>
             {
@@ -125,7 +126,7 @@ public static class RecruitmentEndpoints
             })
             .WithSummary("Delete a Draft job opening that has no applications")
             .ProducesProblem(StatusCodes.Status409Conflict)
-            .RequireAuthorization(PeopleHubPolicies.HrOrAdmin);
+            .RequireAuthorization(PermissionCatalog.RecruitmentManage);
     }
 
     private static void MapCandidates(RouteGroupBuilder g)
@@ -139,7 +140,7 @@ public static class RecruitmentEndpoints
             .WithSummary("Create a candidate (email unique, case-insensitive)")
             .Produces<CandidateView>(StatusCodes.Status201Created)
             .ProducesProblem(StatusCodes.Status409Conflict)
-            .RequireAuthorization(PeopleHubPolicies.HrOrAdmin);
+            .RequireAuthorization(PermissionCatalog.RecruitmentManage);
 
         g.MapGet("/", async (string? search, int? page, int? pageSize, ICandidateService svc, CancellationToken ct) =>
             {
@@ -148,13 +149,13 @@ public static class RecruitmentEndpoints
             })
             .WithSummary("List candidates (search by name or email; paged)")
             .Produces<PagedResponse<CandidateView>>()
-            .RequireAuthorization(PeopleHubPolicies.HrOrAdmin);
+            .RequireAuthorization(PermissionCatalog.RecruitmentManage);
 
         g.MapGet("/{id:guid}", async (Guid id, ICandidateService svc, CancellationToken ct) => Results.Ok(await svc.GetAsync(id, ct)))
             .WithSummary("Get a candidate")
             .Produces<CandidateView>()
             .ProducesProblem(StatusCodes.Status404NotFound)
-            .RequireAuthorization(PeopleHubPolicies.HrOrAdmin);
+            .RequireAuthorization(PermissionCatalog.RecruitmentManage);
 
         g.MapPut("/{id:guid}", async (Guid id, RecruitmentCandidateRequest r, ICandidateService svc, CancellationToken ct) =>
             {
@@ -164,7 +165,7 @@ public static class RecruitmentEndpoints
             .WithSummary("Update a candidate")
             .Produces<CandidateView>()
             .ProducesProblem(StatusCodes.Status409Conflict)
-            .RequireAuthorization(PeopleHubPolicies.HrOrAdmin);
+            .RequireAuthorization(PermissionCatalog.RecruitmentManage);
 
         g.MapDelete("/{id:guid}", async (Guid id, ICandidateService svc, CancellationToken ct) =>
             {
@@ -173,7 +174,7 @@ public static class RecruitmentEndpoints
             })
             .WithSummary("Delete a candidate that has no applications")
             .ProducesProblem(StatusCodes.Status409Conflict)
-            .RequireAuthorization(PeopleHubPolicies.HrOrAdmin);
+            .RequireAuthorization(PermissionCatalog.RecruitmentManage);
     }
 
     private static void MapApplications(RouteGroupBuilder g)
@@ -188,7 +189,7 @@ public static class RecruitmentEndpoints
             .Produces<ApplicationView>(StatusCodes.Status201Created)
             .ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status409Conflict)
-            .RequireAuthorization(PeopleHubPolicies.HrOrAdmin);
+            .RequireAuthorization(PermissionCatalog.RecruitmentManage);
 
         g.MapGet("/", async (Guid? jobOpeningId, Guid? candidateId, ApplicationStatus? status, int? page, int? pageSize,
                 IApplicationService svc, CancellationToken ct) =>
@@ -198,34 +199,34 @@ public static class RecruitmentEndpoints
             })
             .WithSummary("List applications (filter: jobOpeningId, candidateId, status; paged)")
             .Produces<PagedResponse<ApplicationView>>()
-            .RequireAuthorization(PeopleHubPolicies.HrOrAdmin);
+            .RequireAuthorization(PermissionCatalog.RecruitmentManage);
 
         g.MapGet("/{id:guid}", async (Guid id, IApplicationService svc, CancellationToken ct) => Results.Ok(await svc.GetAsync(id, ct)))
             .WithSummary("Get an application")
             .Produces<ApplicationView>()
             .ProducesProblem(StatusCodes.Status404NotFound)
-            .RequireAuthorization(PeopleHubPolicies.HrOrAdmin);
+            .RequireAuthorization(PermissionCatalog.RecruitmentManage);
 
         g.MapPost("/{id:guid}/advance", async (Guid id, RecruitmentAdvanceRequest r, IApplicationService svc, CancellationToken ct) =>
                 Results.Ok(await svc.AdvanceAsync(id, r.Status, ct)))
             .WithSummary("Move an application to the next stage (Screening, Interviewing, Offered) or Rejected")
             .Produces<ApplicationView>()
             .ProducesProblem(StatusCodes.Status409Conflict)
-            .RequireAuthorization(PeopleHubPolicies.HrOrAdmin);
+            .RequireAuthorization(PermissionCatalog.RecruitmentManage);
 
         g.MapPost("/{id:guid}/reject", async (Guid id, IApplicationService svc, CancellationToken ct) =>
                 Results.Ok(await svc.AdvanceAsync(id, ApplicationStatus.Rejected, ct)))
             .WithSummary("Reject an application (also cancels its scheduled interviews)")
             .Produces<ApplicationView>()
             .ProducesProblem(StatusCodes.Status409Conflict)
-            .RequireAuthorization(PeopleHubPolicies.HrOrAdmin);
+            .RequireAuthorization(PermissionCatalog.RecruitmentManage);
 
         g.MapPost("/{id:guid}/withdraw", async (Guid id, IApplicationService svc, CancellationToken ct) =>
                 Results.Ok(await svc.WithdrawAsync(id, ct)))
             .WithSummary("Withdraw an application (also cancels its scheduled interviews and open offers)")
             .Produces<ApplicationView>()
             .ProducesProblem(StatusCodes.Status409Conflict)
-            .RequireAuthorization(PeopleHubPolicies.HrOrAdmin);
+            .RequireAuthorization(PermissionCatalog.RecruitmentManage);
 
         g.MapPost("/{id:guid}/accept-offer", async (Guid id, RecruitmentAcceptOfferRequest? r, IApplicationService svc, CancellationToken ct) =>
             {
@@ -240,7 +241,7 @@ public static class RecruitmentEndpoints
             .Produces<OfferAcceptanceResult>(StatusCodes.Status201Created)
             .Produces<OfferAcceptanceResult>()
             .ProducesProblem(StatusCodes.Status409Conflict)
-            .RequireAuthorization(PeopleHubPolicies.HrOrAdmin);
+            .RequireAuthorization(PermissionCatalog.RecruitmentManage);
     }
 
     private static void MapInterviews(RouteGroupBuilder g)
@@ -255,7 +256,7 @@ public static class RecruitmentEndpoints
             .Produces<InterviewView>(StatusCodes.Status201Created)
             .ProducesProblem(StatusCodes.Status400BadRequest)
             .ProducesProblem(StatusCodes.Status409Conflict)
-            .RequireAuthorization(PeopleHubPolicies.HrOrAdmin);
+            .RequireAuthorization(PermissionCatalog.RecruitmentManage);
 
         g.MapGet("/", async (Guid? jobApplicationId, Guid? interviewerId, InterviewStatus? status, DateTimeOffset? from, DateTimeOffset? to,
                 int? page, int? pageSize, IInterviewService svc, CancellationToken ct) =>
@@ -266,13 +267,13 @@ public static class RecruitmentEndpoints
             })
             .WithSummary("List interviews (filter: jobApplicationId, interviewerId, status, from, to; paged)")
             .Produces<PagedResponse<InterviewView>>()
-            .RequireAuthorization(PeopleHubPolicies.ManagerOrAbove);
+            .RequireAuthorization(PermissionCatalog.RecruitmentManage);
 
         g.MapGet("/{id:guid}", async (Guid id, IInterviewService svc, CancellationToken ct) => Results.Ok(await svc.GetAsync(id, ct)))
             .WithSummary("Get an interview")
             .Produces<InterviewView>()
             .ProducesProblem(StatusCodes.Status404NotFound)
-            .RequireAuthorization(PeopleHubPolicies.ManagerOrAbove);
+            .RequireAuthorization(PermissionCatalog.RecruitmentManage);
 
         g.MapPost("/{id:guid}/complete", async (Guid id, RecruitmentCompleteInterviewRequest r, IInterviewService svc, CancellationToken ct) =>
             {
@@ -282,13 +283,13 @@ public static class RecruitmentEndpoints
             .WithSummary("Complete a Scheduled interview with a 0-10 score")
             .Produces<InterviewView>()
             .ProducesProblem(StatusCodes.Status409Conflict)
-            .RequireAuthorization(PeopleHubPolicies.ManagerOrAbove);
+            .RequireAuthorization(PermissionCatalog.RecruitmentManage);
 
         g.MapPost("/{id:guid}/cancel", async (Guid id, IInterviewService svc, CancellationToken ct) => Results.Ok(await svc.CancelAsync(id, ct)))
             .WithSummary("Cancel a Scheduled interview")
             .Produces<InterviewView>()
             .ProducesProblem(StatusCodes.Status409Conflict)
-            .RequireAuthorization(PeopleHubPolicies.HrOrAdmin);
+            .RequireAuthorization(PermissionCatalog.RecruitmentManage);
     }
 
     private static void MapOffers(RouteGroupBuilder g)
@@ -303,7 +304,7 @@ public static class RecruitmentEndpoints
             .Produces<OfferView>(StatusCodes.Status201Created)
             .ProducesProblem(StatusCodes.Status400BadRequest)
             .ProducesProblem(StatusCodes.Status409Conflict)
-            .RequireAuthorization(PeopleHubPolicies.HrOrAdmin);
+            .RequireAuthorization(PermissionCatalog.RecruitmentManage);
 
         g.MapGet("/", async (Guid? jobApplicationId, OfferStatus? status, int? page, int? pageSize, IOfferService svc, CancellationToken ct) =>
             {
@@ -312,19 +313,19 @@ public static class RecruitmentEndpoints
             })
             .WithSummary("List offers (filter: jobApplicationId, status; paged)")
             .Produces<PagedResponse<OfferView>>()
-            .RequireAuthorization(PeopleHubPolicies.HrOrAdmin);
+            .RequireAuthorization(PermissionCatalog.RecruitmentManage);
 
         g.MapGet("/{id:guid}", async (Guid id, IOfferService svc, CancellationToken ct) => Results.Ok(await svc.GetAsync(id, ct)))
             .WithSummary("Get an offer")
             .Produces<OfferView>()
             .ProducesProblem(StatusCodes.Status404NotFound)
-            .RequireAuthorization(PeopleHubPolicies.HrOrAdmin);
+            .RequireAuthorization(PermissionCatalog.RecruitmentManage);
 
         g.MapPost("/{id:guid}/extend", async (Guid id, IOfferService svc, CancellationToken ct) => Results.Ok(await svc.ExtendAsync(id, ct)))
             .WithSummary("Extend a Draft offer to the candidate (application becomes Offered)")
             .Produces<OfferView>()
             .ProducesProblem(StatusCodes.Status409Conflict)
-            .RequireAuthorization(PeopleHubPolicies.HrOrAdmin);
+            .RequireAuthorization(PermissionCatalog.RecruitmentManage);
 
         g.MapPost("/{id:guid}/accept", async (Guid id, RecruitmentAcceptOfferRequest? r, IOfferService svc, CancellationToken ct) =>
             {
@@ -339,25 +340,25 @@ public static class RecruitmentEndpoints
             .Produces<OfferAcceptanceResult>(StatusCodes.Status201Created)
             .Produces<OfferAcceptanceResult>()
             .ProducesProblem(StatusCodes.Status409Conflict)
-            .RequireAuthorization(PeopleHubPolicies.HrOrAdmin);
+            .RequireAuthorization(PermissionCatalog.RecruitmentManage);
 
         g.MapPost("/{id:guid}/decline", async (Guid id, IOfferService svc, CancellationToken ct) => Results.Ok(await svc.DeclineAsync(id, ct)))
             .WithSummary("Candidate declines an Extended offer (application becomes Withdrawn)")
             .Produces<OfferView>()
             .ProducesProblem(StatusCodes.Status409Conflict)
-            .RequireAuthorization(PeopleHubPolicies.HrOrAdmin);
+            .RequireAuthorization(PermissionCatalog.RecruitmentManage);
 
         g.MapPost("/{id:guid}/expire", async (Guid id, IOfferService svc, CancellationToken ct) => Results.Ok(await svc.ExpireAsync(id, ct)))
             .WithSummary("Mark an offer Expired (only after its expiry date)")
             .Produces<OfferView>()
             .ProducesProblem(StatusCodes.Status409Conflict)
-            .RequireAuthorization(PeopleHubPolicies.HrOrAdmin);
+            .RequireAuthorization(PermissionCatalog.RecruitmentManage);
 
         g.MapPost("/{id:guid}/withdraw", async (Guid id, IOfferService svc, CancellationToken ct) => Results.Ok(await svc.WithdrawAsync(id, ct)))
             .WithSummary("Employer withdraws a Draft/Extended offer")
             .Produces<OfferView>()
             .ProducesProblem(StatusCodes.Status409Conflict)
-            .RequireAuthorization(PeopleHubPolicies.HrOrAdmin);
+            .RequireAuthorization(PermissionCatalog.RecruitmentManage);
     }
 
     private static void MapOnboarding(RouteGroupBuilder g)
@@ -367,7 +368,7 @@ public static class RecruitmentEndpoints
             .WithSummary("Onboarding checklists with tasks for an employee")
             .Produces<IReadOnlyList<OnboardingChecklistView>>()
             .ProducesProblem(StatusCodes.Status404NotFound)
-            .RequireAuthorization(PeopleHubPolicies.ManagerOrAbove);
+            .RequireAuthorization(PermissionCatalog.RecruitmentManage);
 
         g.MapGet("/tasks", async (Guid? employeeId, Guid? assigneeId, OnboardingTaskStatus? status, bool? overdue,
                 int? page, int? pageSize, IOnboardingService svc, CancellationToken ct) =>
@@ -378,19 +379,19 @@ public static class RecruitmentEndpoints
             })
             .WithSummary("List onboarding tasks (filter: employeeId, assigneeId, status, overdue; paged)")
             .Produces<PagedResponse<OnboardingTaskView>>()
-            .RequireAuthorization(PeopleHubPolicies.ManagerOrAbove);
+            .RequireAuthorization(PermissionCatalog.RecruitmentManage);
 
         g.MapPost("/tasks/{id:guid}/complete", async (Guid id, IOnboardingService svc, CancellationToken ct) => Results.Ok(await svc.CompleteTaskAsync(id, ct)))
             .WithSummary("Complete a Pending onboarding task")
             .Produces<OnboardingTaskView>()
             .ProducesProblem(StatusCodes.Status409Conflict)
-            .RequireAuthorization(PeopleHubPolicies.ManagerOrAbove);
+            .RequireAuthorization(PermissionCatalog.RecruitmentManage);
 
         g.MapPost("/tasks/{id:guid}/skip", async (Guid id, IOnboardingService svc, CancellationToken ct) => Results.Ok(await svc.SkipTaskAsync(id, ct)))
             .WithSummary("Skip a Pending onboarding task")
             .Produces<OnboardingTaskView>()
             .ProducesProblem(StatusCodes.Status409Conflict)
-            .RequireAuthorization(PeopleHubPolicies.ManagerOrAbove);
+            .RequireAuthorization(PermissionCatalog.RecruitmentManage);
     }
 
     private static Guid? ActorEmployeeId(ClaimsPrincipal user) =>
@@ -412,14 +413,14 @@ public static class RecruitmentEndpoints
             .WithSummary("Attach document metadata to a candidate")
             .Produces<DocumentView>(StatusCodes.Status201Created)
             .ProducesProblem(StatusCodes.Status404NotFound)
-            .RequireAuthorization(PeopleHubPolicies.HrOrAdmin);
+            .RequireAuthorization(PermissionCatalog.RecruitmentManage);
 
         g.MapGet("/candidates/{candidateId:guid}/documents", async (Guid candidateId, IDocumentService svc, CancellationToken ct) =>
                 Results.Ok(await svc.ListForCandidateAsync(candidateId, ct)))
             .WithSummary("List a candidate's documents")
             .Produces<IReadOnlyList<DocumentView>>()
             .ProducesProblem(StatusCodes.Status404NotFound)
-            .RequireAuthorization(PeopleHubPolicies.HrOrAdmin);
+            .RequireAuthorization(PermissionCatalog.RecruitmentManage);
 
         g.MapPost("/employees/{employeeId:guid}/documents", async (
                 Guid employeeId, RecruitmentDocumentRequest r, ClaimsPrincipal user, IDocumentService svc, CancellationToken ct) =>
@@ -431,14 +432,14 @@ public static class RecruitmentEndpoints
             .WithSummary("Attach document metadata to an employee")
             .Produces<DocumentView>(StatusCodes.Status201Created)
             .ProducesProblem(StatusCodes.Status404NotFound)
-            .RequireAuthorization(PeopleHubPolicies.HrOrAdmin);
+            .RequireAuthorization(PermissionCatalog.RecruitmentManage);
 
         g.MapGet("/employees/{employeeId:guid}/documents", async (Guid employeeId, IDocumentService svc, CancellationToken ct) =>
                 Results.Ok(await svc.ListForEmployeeAsync(employeeId, ct)))
             .WithSummary("List an employee's documents")
             .Produces<IReadOnlyList<DocumentView>>()
             .ProducesProblem(StatusCodes.Status404NotFound)
-            .RequireAuthorization(PeopleHubPolicies.HrOrAdmin);
+            .RequireAuthorization(PermissionCatalog.RecruitmentManage);
 
         g.MapDelete("/documents/{id:guid}", async (Guid id, IDocumentService svc, CancellationToken ct) =>
             {
@@ -448,6 +449,6 @@ public static class RecruitmentEndpoints
             .WithSummary("Delete document metadata")
             .Produces(StatusCodes.Status204NoContent)
             .ProducesProblem(StatusCodes.Status404NotFound)
-            .RequireAuthorization(PeopleHubPolicies.HrOrAdmin);
+            .RequireAuthorization(PermissionCatalog.RecruitmentManage);
     }
 }

@@ -11,16 +11,19 @@ interface AuthState {
   session: Session | null;
   /** Effective role; Admin when authentication is disabled so nothing is hidden. */
   role: Role;
+  /** Permission codes granted to the session's role. Every call returns true when auth is disabled,
+   * matching the existing "nothing is hidden" dev-mode behaviour. */
+  permissions: string[];
+  /** Does the current session carry this permission code (e.g. "payroll.manage")? */
+  can: (code: string) => boolean;
   /** Signed-in employee, or the "acting as" employee when authentication is disabled. */
   employeeId: string | null;
   setActingEmployee: (employeeId: string | null) => void;
-  login: (email: string, password: string) => Promise<void>;
+  login: (tenantSlug: string, email: string, password: string) => Promise<void>;
   logout: () => void;
 }
 
 const AuthContext = createContext<AuthState | null>(null);
-
-const KNOWN_ROLES: Role[] = ["Admin", "HR", "Manager", "Employee"];
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [ready, setReady] = useState(false);
@@ -42,15 +45,30 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     };
   }, []);
 
-  const login = useCallback(async (email: string, password: string) => {
-    const result = await api.login(email, password);
-    const role = KNOWN_ROLES.find((r) => r === result.role) ?? "Employee";
+  const login = useCallback(async (tenantSlug: string, email: string, password: string) => {
+    const result = await api.login(tenantSlug, email, password);
+    // The token alone only carries the role name; roleId and permissions come from /api/me so
+    // permission-based access control has the real, current grants rather than a stale JWT claim.
+    saveSession({
+      token: result.accessToken,
+      expiresAt: result.expiresAt,
+      role: result.role,
+      roleId: "",
+      email,
+      employeeId: readTokenClaim(result.accessToken, "employee_id"),
+      tenantId: result.tenantId,
+      permissions: [],
+    });
+    const me = await api.me();
     const next: Session = {
       token: result.accessToken,
       expiresAt: result.expiresAt,
-      role,
+      role: me.role,
+      roleId: me.roleId,
       email,
-      employeeId: readTokenClaim(result.accessToken, "employee_id"),
+      employeeId: me.employeeId,
+      tenantId: me.tenantId,
+      permissions: me.permissions,
     };
     saveSession(next);
     setSession(next);
@@ -73,6 +91,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       authEnabled,
       session,
       role: authEnabled ? (session?.role ?? "Employee") : "Admin",
+      permissions: authEnabled ? (session?.permissions ?? []) : [],
+      can: (code: string) => !authEnabled || (session?.permissions.includes(code) ?? false),
       employeeId: authEnabled ? (session?.employeeId ?? null) : actingId,
       setActingEmployee,
       login,

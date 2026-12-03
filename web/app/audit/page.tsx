@@ -5,11 +5,10 @@ import { useAuth } from "@/components/auth-provider";
 import { DataTable, type Column } from "@/components/data-table";
 import { Card, EmptyState, Field, PageHeader, inputClass } from "@/components/ui";
 import { api, type AuditLog } from "@/lib/api";
-import { isHrOrAdmin } from "@/lib/auth";
 import { useDebounced, usePaged } from "@/lib/hooks";
 
 export default function AuditPage() {
-  const { role } = useAuth();
+  const { can } = useAuth();
   const [filters, setFilters] = useState({ entityName: "", entityId: "", actorId: "", action: "", from: "", to: "" });
   const [expanded, setExpanded] = useState<string | null>(null);
   const debounced = useDebounced(filters);
@@ -26,7 +25,7 @@ export default function AuditPage() {
   );
   const list = usePaged(load, JSON.stringify(debounced), 25);
 
-  if (!isHrOrAdmin(role)) {
+  if (!can("audit.view")) {
     return (
       <>
         <PageHeader title="Audit log" />

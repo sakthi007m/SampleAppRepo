@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using PeopleHub.Api.Auth;
 using PeopleHub.Data;
 using PeopleHub.Data.Entities;
+using PeopleHub.Data.Modules.Identity;
 using PeopleHub.Data.Services;
 using static PeopleHub.Api.Endpoints.EndpointSupport;
 
@@ -23,14 +24,14 @@ public static partial class ReferenceDataEndpoints
             .Produces<DepartmentResponse>(StatusCodes.Status201Created)
             .ProducesProblem(StatusCodes.Status400BadRequest)
             .ProducesProblem(StatusCodes.Status409Conflict)
-            .RequireAuthorization(PeopleHubPolicies.HrOrAdmin);
+            .RequireAuthorization(PermissionCatalog.DepartmentsManage);
 
         group.MapGet("/", async (int? page, int? pageSize, PeopleHubDbContext db, CancellationToken ct) =>
             {
                 IQueryable<Department> query = db.Departments.AsNoTracking().OrderBy(d => d.Name);
                 if (page is null)
                 {
-                    return Results.Ok((await query.ToListAsync(ct)).Select(ToResponse).ToList());
+                    return Results.Ok((await query.Take(200).ToListAsync(ct)).Select(ToResponse).ToList());
                 }
                 return Results.Ok(await ToPagedAsync(query, PageRequest.From(page, pageSize), ToResponse, ct));
             })
@@ -66,7 +67,7 @@ public static partial class ReferenceDataEndpoints
             .ProducesProblem(StatusCodes.Status400BadRequest)
             .ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status409Conflict)
-            .RequireAuthorization(PeopleHubPolicies.HrOrAdmin);
+            .RequireAuthorization(PermissionCatalog.DepartmentsManage);
 
         group.MapDelete("/{id:guid}", async (Guid id, PeopleHubDbContext db, CancellationToken ct) =>
             {
@@ -84,7 +85,7 @@ public static partial class ReferenceDataEndpoints
             .Produces(StatusCodes.Status204NoContent)
             .ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status409Conflict)
-            .RequireAuthorization(PeopleHubPolicies.HrOrAdmin);
+            .RequireAuthorization(PermissionCatalog.DepartmentsManage);
     }
 
     private static void MapDesignations(RouteGroupBuilder group)
@@ -101,14 +102,14 @@ public static partial class ReferenceDataEndpoints
             .Produces<DesignationResponse>(StatusCodes.Status201Created)
             .ProducesProblem(StatusCodes.Status400BadRequest)
             .ProducesProblem(StatusCodes.Status409Conflict)
-            .RequireAuthorization(PeopleHubPolicies.HrOrAdmin);
+            .RequireAuthorization(PermissionCatalog.DesignationsManage);
 
         group.MapGet("/", async (int? page, int? pageSize, PeopleHubDbContext db, CancellationToken ct) =>
             {
                 IQueryable<Designation> query = db.Designations.AsNoTracking().OrderBy(d => d.Level).ThenBy(d => d.Title);
                 if (page is null)
                 {
-                    return Results.Ok((await query.ToListAsync(ct)).Select(ToResponse).ToList());
+                    return Results.Ok((await query.Take(200).ToListAsync(ct)).Select(ToResponse).ToList());
                 }
                 return Results.Ok(await ToPagedAsync(query, PageRequest.From(page, pageSize), ToResponse, ct));
             })
@@ -144,7 +145,7 @@ public static partial class ReferenceDataEndpoints
             .ProducesProblem(StatusCodes.Status400BadRequest)
             .ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status409Conflict)
-            .RequireAuthorization(PeopleHubPolicies.HrOrAdmin);
+            .RequireAuthorization(PermissionCatalog.DesignationsManage);
 
         group.MapDelete("/{id:guid}", async (Guid id, PeopleHubDbContext db, CancellationToken ct) =>
             {
@@ -162,6 +163,6 @@ public static partial class ReferenceDataEndpoints
             .Produces(StatusCodes.Status204NoContent)
             .ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status409Conflict)
-            .RequireAuthorization(PeopleHubPolicies.HrOrAdmin);
+            .RequireAuthorization(PermissionCatalog.DesignationsManage);
     }
 }

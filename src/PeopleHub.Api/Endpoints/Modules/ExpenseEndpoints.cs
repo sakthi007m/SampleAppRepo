@@ -2,6 +2,7 @@ using System.ComponentModel.DataAnnotations;
 using PeopleHub.Api.Auth;
 using PeopleHub.Data.Entities;
 using PeopleHub.Data.Modules.Expenses;
+using PeopleHub.Data.Modules.Identity;
 using PeopleHub.Data.Services;
 
 namespace PeopleHub.Api.Endpoints;
@@ -56,7 +57,7 @@ public static class ExpenseEndpoints
             })
             .WithSummary("List expenses filtered by employee, status, category and date range (paged; managers and above)")
             .Produces<PagedResponse<ExpenseDto>>()
-            .RequireAuthorization(PeopleHubPolicies.ManagerOrAbove);
+            .RequireAuthorization(PermissionCatalog.ExpensesApprove);
 
         group.MapGet("/mine", async (ExpenseStatus? status, int? page, int? pageSize, HttpContext http, IExpenseService service, CancellationToken ct) =>
             {
@@ -105,7 +106,7 @@ public static class ExpenseEndpoints
             .Produces<ExpenseDto>()
             .ProducesProblem(StatusCodes.Status403Forbidden)
             .ProducesProblem(StatusCodes.Status409Conflict)
-            .RequireAuthorization(PeopleHubPolicies.ManagerOrAbove);
+            .RequireAuthorization(PermissionCatalog.ExpensesApprove);
 
         group.MapPost("/{id:guid}/reject", async (Guid id, ExpenseRejectRequest request, HttpContext http, IExpenseService service, CancellationToken ct) =>
             {
@@ -116,7 +117,7 @@ public static class ExpenseEndpoints
             .Produces<ExpenseDto>()
             .ProducesProblem(StatusCodes.Status403Forbidden)
             .ProducesProblem(StatusCodes.Status409Conflict)
-            .RequireAuthorization(PeopleHubPolicies.ManagerOrAbove);
+            .RequireAuthorization(PermissionCatalog.ExpensesApprove);
 
         group.MapPost("/{id:guid}/reimburse", async (Guid id, HttpContext http, IExpenseService service, CancellationToken ct) =>
             {
@@ -129,20 +130,20 @@ public static class ExpenseEndpoints
             .Produces<ExpenseDto>()
             .ProducesProblem(StatusCodes.Status403Forbidden)
             .ProducesProblem(StatusCodes.Status409Conflict)
-            .RequireAuthorization(PeopleHubPolicies.ManagerOrAbove);
+            .RequireAuthorization(PermissionCatalog.ExpensesApprove);
 
         group.MapGet("/reports/summary", async (DateOnly? from, DateOnly? to, IExpenseService service, CancellationToken ct) =>
                 TypedResults.Ok(await service.GetSummaryAsync(from, to, ct)))
             .WithSummary("Totals by status and category per currency")
             .Produces<ExpenseSummaryReport>()
-            .RequireAuthorization(PeopleHubPolicies.ManagerOrAbove);
+            .RequireAuthorization(PermissionCatalog.ExpensesApprove);
 
         group.MapGet("/reports/employees/{employeeId:guid}", async (Guid employeeId, DateOnly? from, DateOnly? to, IExpenseService service, CancellationToken ct) =>
                 TypedResults.Ok(await service.GetEmployeeReportAsync(employeeId, from, to, ct)))
             .WithSummary("Per-employee expense totals by status and currency")
             .Produces<ExpenseEmployeeReport>()
             .ProducesProblem(StatusCodes.Status404NotFound)
-            .RequireAuthorization(PeopleHubPolicies.ManagerOrAbove);
+            .RequireAuthorization(PermissionCatalog.ExpensesApprove);
 
         return routes;
     }

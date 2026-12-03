@@ -1,6 +1,7 @@
 using System.ComponentModel.DataAnnotations;
 using PeopleHub.Api.Auth;
 using PeopleHub.Data.Entities;
+using PeopleHub.Data.Modules.Identity;
 using PeopleHub.Data.Modules.Performance;
 using PeopleHub.Data.Services;
 
@@ -77,7 +78,7 @@ public static class PerformanceEndpoints
             })
             .WithSummary("Goals of the caller's direct reports (all employees for HR/Admin)")
             .Produces<PagedResponse<GoalDto>>()
-            .RequireAuthorization(PeopleHubPolicies.ManagerOrAbove);
+            .RequireAuthorization(PermissionCatalog.PerformanceManage);
 
         group.MapGet("/employees/{employeeId:guid}/goals", async (
                 Guid employeeId, GoalStatus? status, int? page, int? pageSize, HttpContext http, IGoalService service, CancellationToken ct) =>
@@ -161,7 +162,7 @@ public static class PerformanceEndpoints
             .WithSummary("Create a review cycle (HR/Admin)")
             .Produces<ReviewCycleDto>(StatusCodes.Status201Created)
             .ProducesProblem(StatusCodes.Status409Conflict)
-            .RequireAuthorization(PeopleHubPolicies.HrOrAdmin);
+            .RequireAuthorization(PermissionCatalog.PerformanceManage);
 
         group.MapPut("/cycles/{id:guid}", async (Guid id, ReviewCycleRequest request, HttpContext http, IReviewCycleService service, CancellationToken ct) =>
             {
@@ -171,7 +172,7 @@ public static class PerformanceEndpoints
             .WithSummary("Update a review cycle (HR/Admin); send If-Match with the version to detect conflicts")
             .Produces<ReviewCycleDto>()
             .ProducesProblem(StatusCodes.Status409Conflict)
-            .RequireAuthorization(PeopleHubPolicies.HrOrAdmin);
+            .RequireAuthorization(PermissionCatalog.PerformanceManage);
 
         group.MapDelete("/cycles/{id:guid}", async (Guid id, HttpContext http, IReviewCycleService service, CancellationToken ct) =>
             {
@@ -180,7 +181,7 @@ public static class PerformanceEndpoints
             })
             .WithSummary("Delete a review cycle that has no reviews (HR/Admin)")
             .ProducesProblem(StatusCodes.Status409Conflict)
-            .RequireAuthorization(PeopleHubPolicies.HrOrAdmin);
+            .RequireAuthorization(PermissionCatalog.PerformanceManage);
     }
 
     private static ReviewCycleInput ToInput(ReviewCycleRequest r) =>
@@ -210,7 +211,7 @@ public static class PerformanceEndpoints
             .Produces<ReviewDto>(StatusCodes.Status201Created)
             .ProducesProblem(StatusCodes.Status403Forbidden)
             .ProducesProblem(StatusCodes.Status409Conflict)
-            .RequireAuthorization(PeopleHubPolicies.ManagerOrAbove);
+            .RequireAuthorization(PermissionCatalog.PerformanceManage);
 
         group.MapGet("/reviews/team", async (ReviewStatus? status, int? page, int? pageSize, HttpContext http, IReviewService service, CancellationToken ct) =>
             {
@@ -220,7 +221,7 @@ public static class PerformanceEndpoints
             })
             .WithSummary("Reviews of the caller's direct reports (all employees for HR/Admin)")
             .Produces<PagedResponse<ReviewDto>>()
-            .RequireAuthorization(PeopleHubPolicies.ManagerOrAbove);
+            .RequireAuthorization(PermissionCatalog.PerformanceManage);
 
         group.MapGet("/employees/{employeeId:guid}/reviews", async (
                 Guid employeeId, int? page, int? pageSize, HttpContext http, IReviewService service, CancellationToken ct) =>
@@ -262,7 +263,7 @@ public static class PerformanceEndpoints
             .Produces<ReviewDto>()
             .ProducesProblem(StatusCodes.Status403Forbidden)
             .ProducesProblem(StatusCodes.Status409Conflict)
-            .RequireAuthorization(PeopleHubPolicies.ManagerOrAbove);
+            .RequireAuthorization(PermissionCatalog.PerformanceManage);
 
         group.MapPost("/reviews/{id:guid}/finalize", async (Guid id, HttpContext http, IReviewService service, CancellationToken ct) =>
                 TypedResults.Ok(await service.FinalizeAsync(ActorOf(http), id, ModuleCallerContext.GetIfMatch(http), ct)))
@@ -270,7 +271,7 @@ public static class PerformanceEndpoints
             .Produces<ReviewDto>()
             .ProducesProblem(StatusCodes.Status403Forbidden)
             .ProducesProblem(StatusCodes.Status409Conflict)
-            .RequireAuthorization(PeopleHubPolicies.ManagerOrAbove);
+            .RequireAuthorization(PermissionCatalog.PerformanceManage);
 
         group.MapPost("/reviews/{id:guid}/acknowledge", async (Guid id, HttpContext http, IReviewService service, CancellationToken ct) =>
                 TypedResults.Ok(await service.AcknowledgeAsync(ActorOf(http), id, ModuleCallerContext.GetIfMatch(http), ct)))

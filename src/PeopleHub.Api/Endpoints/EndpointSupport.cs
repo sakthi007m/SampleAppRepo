@@ -92,10 +92,9 @@ internal static class EndpointSupport
 
     // ---- ETag / If-Match support for IVersioned entities --------------------------------------------------
 
-    /// <summary>Formats a concurrency token (uint on Postgres, byte[] on SQL Server) as a quoted ETag.</summary>
+    /// <summary>Formats the SQL Server rowversion concurrency token as a quoted ETag.</summary>
     public static string FormatETag(object? token) => token switch
     {
-        uint version => $"\"{version}\"",
         byte[] rowVersion => $"\"{Convert.ToBase64String(rowVersion)}\"",
         _ => throw new InvalidOperationException("Entity has no readable concurrency token."),
     };

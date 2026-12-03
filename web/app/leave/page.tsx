@@ -6,7 +6,6 @@ import { DataTable, type Column } from "@/components/data-table";
 import { useToast } from "@/components/toast";
 import { Button, Card, EmptyState, ErrorAlert, Field, PageHeader, Spinner, StatusBadge, inputClass } from "@/components/ui";
 import { api, type LeaveRequest, type LeaveType } from "@/lib/api";
-import { isHrOrAdmin, isManagerOrAbove } from "@/lib/auth";
 import { fullName, usePaged, useQuery } from "@/lib/hooks";
 
 type Tab = "apply" | "balances" | "mine" | "approvals";
@@ -230,7 +229,7 @@ function RequestsTable({
 }
 
 export default function LeavePage() {
-  const { role, employeeId } = useAuth();
+  const { can, employeeId } = useAuth();
   const leaveTypes = useQuery(api.listLeaveTypes);
   const [tab, setTab] = useState<Tab>("apply");
   const [refresh, setRefresh] = useState(0);
@@ -238,7 +237,7 @@ export default function LeavePage() {
     { id: "apply", label: "Apply" },
     { id: "balances", label: "Balances" },
     { id: "mine", label: "My requests" },
-    ...(isManagerOrAbove(role) ? [{ id: "approvals" as Tab, label: "Approvals" }] : []),
+    ...(can("leave.approve") ? [{ id: "approvals" as Tab, label: "Approvals" }] : []),
   ];
   const types = leaveTypes.data ?? [];
   const pendingParams = { status: "Pending" };
@@ -264,7 +263,7 @@ export default function LeavePage() {
             {tab === "apply" && (
               <>
                 <ApplyForm employeeId={employeeId} leaveTypes={types} onApplied={() => setRefresh((n) => n + 1)} />
-                {isHrOrAdmin(role) && <LeaveTypeForm onCreated={leaveTypes.reload} />}
+                {can("leave.manage") && <LeaveTypeForm onCreated={leaveTypes.reload} />}
               </>
             )}
             {tab === "balances" && <Balances key={refresh} employeeId={employeeId} leaveTypes={types} />}

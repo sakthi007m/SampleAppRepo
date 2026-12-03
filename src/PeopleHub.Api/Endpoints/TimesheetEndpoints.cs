@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using PeopleHub.Api.Auth;
 using PeopleHub.Data;
 using PeopleHub.Data.Entities;
+using PeopleHub.Data.Modules.Identity;
 using PeopleHub.Data.Services;
 
 namespace PeopleHub.Api.Endpoints;
@@ -137,7 +138,7 @@ public static class TimesheetEndpoints
             .Produces<TimesheetResponse>()
             .ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status409Conflict)
-            .RequireAuthorization(PeopleHubPolicies.ManagerOrAbove);
+            .RequireAuthorization(PermissionCatalog.TimesheetsApprove);
 
         group.MapPost("/{id:guid}/reject", async (Guid id, RejectTimesheetRequest request, ITimesheetService service, PeopleHubDbContext db, CancellationToken ct) =>
             {
@@ -149,7 +150,7 @@ public static class TimesheetEndpoints
             .ProducesProblem(StatusCodes.Status400BadRequest)
             .ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status409Conflict)
-            .RequireAuthorization(PeopleHubPolicies.ManagerOrAbove);
+            .RequireAuthorization(PermissionCatalog.TimesheetsApprove);
 
         group.MapGet("/{id:guid}/summary", async (Guid id, ITimesheetService service, CancellationToken ct) =>
             {

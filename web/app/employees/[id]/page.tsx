@@ -8,7 +8,6 @@ import { ConfirmDialog } from "@/components/confirm-dialog";
 import { useToast } from "@/components/toast";
 import { Button, Card, ErrorAlert, Field, PageHeader, Spinner, StatusBadge, inputClass } from "@/components/ui";
 import { ApiError, api, type Employee } from "@/lib/api";
-import { isHrOrAdmin } from "@/lib/auth";
 import { fullName, useQuery } from "@/lib/hooks";
 
 interface Loaded {
@@ -130,9 +129,9 @@ function EditForm({ loaded, onSaved, onStale }: { loaded: Loaded; onSaved: () =>
 
 export default function EmployeeDetailPage() {
   const { id } = useParams<{ id: string }>();
-  const { role } = useAuth();
+  const { can } = useAuth();
   const toast = useToast();
-  const canEdit = isHrOrAdmin(role);
+  const canEdit = can("employees.write");
   const fetchEmployee = useCallback(() => api.getEmployeeWithEtag(id), [id]);
   const query = useQuery(fetchEmployee);
   const departments = useQuery(api.listDepartments);

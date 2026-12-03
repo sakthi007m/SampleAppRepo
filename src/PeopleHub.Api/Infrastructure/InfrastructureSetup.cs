@@ -63,10 +63,11 @@ public static class InfrastructureSetup
 
         services.AddHostedService<SeedHostedService>();
         services.AddHostedService<StaleSubmittedTimesheetReminderService>();
+        services.AddHostedService<WebhookDeliveryBackgroundService>();
         return services;
     }
 
-    public static WebApplication MapSystemEndpoints(this WebApplication app, DatabaseProvider provider)
+    public static WebApplication MapSystemEndpoints(this WebApplication app)
     {
         var version = typeof(InfrastructureSetup).Assembly
             .GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion
@@ -76,7 +77,7 @@ public static class InfrastructureSetup
         {
             name = "PeopleHub.Api",
             version,
-            provider = provider.ToString(),
+            provider = "SqlServer",
             environment = app.Environment.EnvironmentName,
             startedAt = StartedAt,
             uptimeSeconds = (long)(DateTimeOffset.UtcNow - StartedAt).TotalSeconds,

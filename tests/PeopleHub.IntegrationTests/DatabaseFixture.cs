@@ -2,34 +2,24 @@ using System.Data.Common;
 using FluentAssertions;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
-using Npgsql;
 using PeopleHub.Data;
 using PeopleHub.Data.Providers;
 using Respawn;
 using Testcontainers.MsSql;
-using Testcontainers.PostgreSql;
 using Xunit;
 
 namespace PeopleHub.IntegrationTests;
 
 /// <summary>
-/// Shared real database for the provider named by PEOPLEHUB_TEST_PROVIDER (Postgres default | SqlServer):
-/// Testcontainers postgres:16 / mssql 2022, or the isolated server named by PEOPLEHUB_TEST_CONNECTION.
-/// Migrations are applied once; Respawn resets data between tests.
+/// Shared real SQL Server database: Testcontainers mssql 2022, or the isolated server named by
+/// PEOPLEHUB_TEST_CONNECTION. Migrations are applied once; Respawn resets data between tests.
 /// </summary>
 public sealed class DatabaseFixture : IAsyncLifetime
 {
     public const string ConnectionEnvironmentVariable = "PEOPLEHUB_TEST_CONNECTION";
-    public const string ProviderEnvironmentVariable = "PEOPLEHUB_TEST_PROVIDER";
 
-    private PostgreSqlContainer? _container;
     private MsSqlContainer? _msSqlContainer;
     private Respawner? _respawner;
-
-    public DatabaseProvider Provider { get; } =
-        PeopleHubDatabaseOptions.Parse(Environment.GetEnvironmentVariable(ProviderEnvironmentVariable));
-
-    public bool IsSqlServer => Provider == DatabaseProvider.SqlServer;
 
     public string ConnectionString { get; private set; } = string.Empty;
 
@@ -40,17 +30,11 @@ public sealed class DatabaseFixture : IAsyncLifetime
         {
             ConnectionString = external;
         }
-        else if (IsSqlServer)
+        else
         {
             _msSqlContainer = new MsSqlBuilder().WithImage("mcr.microsoft.com/mssql/server:2022-latest").Build();
             await _msSqlContainer.StartAsync();
             ConnectionString = _msSqlContainer.GetConnectionString();
-        }
-        else
-        {
-            _container = new PostgreSqlBuilder().WithImage("postgres:16").Build();
-            await _container.StartAsync();
-            ConnectionString = _container.GetConnectionString();
         }
 
         await using (PeopleHubDbContext db = CreateContext())
@@ -62,22 +46,30 @@ public sealed class DatabaseFixture : IAsyncLifetime
         await conn.OpenAsync();
         _respawner = await Respawner.CreateAsync(conn, new RespawnerOptions
         {
-            DbAdapter = IsSqlServer ? DbAdapter.SqlServer : DbAdapter.Postgres,
-            SchemasToInclude = new[] { IsSqlServer ? "dbo" : "public" },
+            DbAdapter = DbAdapter.SqlServer,
+            SchemasToInclude = new[] { "dbo" },
             TablesToIgnore = new Respawn.Graph.Table[] { "__EFMigrationsHistory" },
         });
     }
 
-    private DbConnection OpenableConnection(string connectionString) =>
-        IsSqlServer ? new SqlConnection(connectionString) : new NpgsqlConnection(connectionString);
+    private static DbConnection OpenableConnection(string connectionString) => new SqlConnection(connectionString);
 
     public PeopleHubDbContext CreateContext() => CreateContext(ConnectionString);
 
     public PeopleHubDbContext CreateContext(string connectionString)
     {
         var builder = new DbContextOptionsBuilder<PeopleHubDbContext>();
-        DependencyInjection.ConfigurePeopleHubOptions(builder, Provider, connectionString);
+        DependencyInjection.ConfigurePeopleHubOptions(builder, connectionString);
         return new PeopleHubDbContext(builder.Options);
+    }
+
+    /// <summary>A context whose ambient tenant is fixed to <paramref name="tenantId"/>, for tests
+    /// that need to prove tenant isolation without going through HTTP/JWT.</summary>
+    public PeopleHubDbContext CreateContextForTenant(Guid tenantId)
+    {
+        var builder = new DbContextOptionsBuilder<PeopleHubDbContext>();
+        DependencyInjection.ConfigurePeopleHubOptions(builder, ConnectionString);
+        return new PeopleHubDbContext(builder.Options, new FixedCurrentTenantService(tenantId));
     }
 
     public async Task ResetAsync()
@@ -91,32 +83,16 @@ public sealed class DatabaseFixture : IAsyncLifetime
     public async Task<(string Name, string ConnectionString)> CreateScratchDatabaseAsync()
     {
         string name = "ph_scratch_" + Guid.NewGuid().ToString("N")[..12];
-        await ExecuteAdminAsync(IsSqlServer ? $"CREATE DATABASE [{name}]" : $"CREATE DATABASE \"{name}\"");
-        string cs;
-        if (IsSqlServer)
-        {
-            cs = new SqlConnectionStringBuilder(ConnectionString) { InitialCatalog = name }.ConnectionString;
-        }
-        else
-        {
-            cs = new NpgsqlConnectionStringBuilder(ConnectionString) { Database = name }.ConnectionString;
-        }
+        await ExecuteAdminAsync($"CREATE DATABASE [{name}]");
+        string cs = new SqlConnectionStringBuilder(ConnectionString) { InitialCatalog = name }.ConnectionString;
         return (name, cs);
     }
 
     public async Task DropScratchDatabaseAsync(string name)
     {
-        if (IsSqlServer)
-        {
-            SqlConnection.ClearAllPools();
-            await ExecuteAdminAsync(
-                $"IF DB_ID(N'{name}') IS NOT NULL BEGIN ALTER DATABASE [{name}] SET SINGLE_USER WITH ROLLBACK IMMEDIATE; DROP DATABASE [{name}]; END");
-        }
-        else
-        {
-            NpgsqlConnection.ClearAllPools();
-            await ExecuteAdminAsync($"DROP DATABASE IF EXISTS \"{name}\" WITH (FORCE)");
-        }
+        SqlConnection.ClearAllPools();
+        await ExecuteAdminAsync(
+            $"IF DB_ID(N'{name}') IS NOT NULL BEGIN ALTER DATABASE [{name}] SET SINGLE_USER WITH ROLLBACK IMMEDIATE; DROP DATABASE [{name}]; END");
     }
 
     private async Task ExecuteAdminAsync(string sql)
@@ -128,7 +104,7 @@ public sealed class DatabaseFixture : IAsyncLifetime
         await cmd.ExecuteNonQueryAsync();
     }
 
-    /// <summary>Provider-neutral assertion on the database error behind a failed save.</summary>
+    /// <summary>Asserts the database error behind a failed save matches, tolerating SQL Server's combined 547 code.</summary>
     public static void AssertDbError(Exception ex, DbErrorKind expected, string? because = null)
     {
         DbErrorKind actual = DbErrorClassifier.Classify(ex);
@@ -143,10 +119,6 @@ public sealed class DatabaseFixture : IAsyncLifetime
 
     public async Task DisposeAsync()
     {
-        if (_container is not null)
-        {
-            await _container.DisposeAsync();
-        }
         if (_msSqlContainer is not null)
         {
             await _msSqlContainer.DisposeAsync();
@@ -176,7 +148,4 @@ public abstract class DatabaseTestBase : IAsyncLifetime
 
     protected static void AssertDbError(Exception ex, DbErrorKind expected) =>
         DatabaseFixture.AssertDbError(ex, expected);
-
-    /// <summary>Skips (via early return) tests that only apply to one provider; returns true when skipped.</summary>
-    protected bool NotOn(DatabaseProvider provider) => Fixture.Provider != provider;
 }

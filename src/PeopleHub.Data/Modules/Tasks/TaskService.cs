@@ -377,10 +377,9 @@ public sealed class TaskService : ITaskService
     private static string Truncate(string value) =>
         value.Length <= MaxActivityValueLength ? value : value[..MaxActivityValueLength];
 
-    /// <summary>Opaque version string: uint on Postgres, base64 rowversion on SQL Server.</summary>
+    /// <summary>Opaque version string: base64 SQL Server rowversion.</summary>
     private static string FormatVersion(object? token) => token switch
     {
-        uint version => version.ToString(System.Globalization.CultureInfo.InvariantCulture),
         byte[] rowVersion => Convert.ToBase64String(rowVersion),
         _ => throw new InvalidOperationException("Task has no readable concurrency token."),
     };

@@ -34,7 +34,6 @@ public class ProjectTask : AuditableEntity, IVersioned
     public decimal EstimatedHours { get; set; }
     public TaskPriority Priority { get; set; } = TaskPriority.Medium;
     public int ProgressPercent { get; set; }
-    public uint Version { get; set; }
 }
 
 public class Timesheet : AuditableEntity, IVersioned
@@ -49,7 +48,6 @@ public class Timesheet : AuditableEntity, IVersioned
     public Guid? ApprovedById { get; set; }
     public Guid? RejectedById { get; set; }
     public string? RejectionReason { get; set; }
-    public uint Version { get; set; }
 }
 
 public class TimesheetEntry : AuditableEntity

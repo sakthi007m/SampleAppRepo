@@ -9,19 +9,24 @@ Source: `src/PeopleHub.Api` (`Program.cs`, `Endpoints/`, `Auth/`, `Infrastructur
 
 ## Endpoints
 
-The live Swagger document has 131 paths and 175 operations. "Any user" is the
-`Authenticated` policy. With `Auth__Enabled=false` every policy passes.
+The live Swagger document had 131 paths and 175 operations before the multi-tenancy/
+configurability work; it has grown since (see the new rows below) and Swagger is the exact
+count. "Any user" is the `Authenticated` policy. With `Auth__Enabled=false` every policy passes.
 
 | Area | Routes | Policy |
 | --- | --- | --- |
+| Tenants, users | `POST /api/tenants` (create a tenant + its first Admin); `POST /api/tenants/{tenantId}/users` | Tenant creation anonymous (there's no tenant to belong to yet); user creation Admin, and only for the caller's own tenant |
 | Departments, designations | `/api/departments`, `/api/designations`: POST, GET list; `/{id}`: GET, PUT, DELETE | Reads any user; writes HR or Admin |
 | Employees | `/api/employees` POST, GET; `/{id}` GET, PUT; `/{id}/terminate`, `/deactivate`, `/activate` | Reads any user; writes HR or Admin |
+| Org chart | `GET /api/org-chart` | Any user with employee read access |
 | Projects | `/api/projects` POST, GET; `/{id}` GET, PUT; `/{id}/assignments` POST, GET; `/{id}/assignments/{assignmentId}` DELETE | Reads any user; writes HR or Admin |
 | Timesheets | `/api/timesheets/draft`, `/api/timesheets` GET, `/{id}` GET, `/{id}/entries` PUT, `/{id}/entries/{entryId}` DELETE, `/{id}/submit`, `/approve`, `/reject`, `/summary` | Any user; approve and reject Manager or above |
 | Tasks | `/api/projects/{projectId}/tasks` POST, GET, `/board`; `/api/tasks` GET, `/mine`, `/overdue`, `/{id}` GET, PUT; `/{id}/assignee` PUT; `/{id}/status` POST; `/{id}/comments` GET, POST; `/{id}/activity` GET | Any user; create, update and assign Manager or above |
 | Attendance | `/api/attendance/check-in`, `/check-out`, `/{employeeId}/daily`, `/monthly`, `/history`; `/records/{id}/correction`; `/corrections` POST, GET; `/corrections/{id}` GET, `/approve`, `/reject`; `/report` | Any user; direct correction, correction review and report Manager or above |
 | Holidays | `/api/holidays` GET, POST; `/{id}` GET, PUT, DELETE | Reads any user; writes HR or Admin |
 | Leave | `/api/leave-types` GET, POST; `/api/leave-requests` POST, GET; `/{id}` GET, `/approve`, `/reject`, `/cancel`; `/api/employees/{employeeId}/leave-balances` | Any user; leave type creation HR or Admin; approve and reject Manager or above |
+| Leave policies | `/api/leave-policies` GET, POST; `/{id}` PUT, DELETE | Reads any user; writes HR or Admin. **Not yet read by leave balance calculation** — see `docs/roadmap-and-risks.md` |
+| Shifts | `/api/shift-patterns` GET, POST; `/{id}` PUT, DELETE; `/api/shift-assignments` GET, POST | Reads any user; writes HR or Admin. **Not yet read by attendance check-in** |
 | Payroll | `/api/payroll/runs` POST, GET; `/{id}`, `/{id}/payslips`; `/api/employees/{employeeId}/salary-structures` GET, POST; `/api/employees/{employeeId}/payslips`; `/api/payslips/{id}` | HR or Admin |
 | Assets | `/api/assets` POST, GET; `/{id}` GET, PUT; `/assign`, `/return`, `/assignments` | Reads any user; writes HR or Admin |
 | Expenses | `/api/expenses` POST, GET, `/mine`, `/{id}`, `/{id}/history`, `/approve`, `/reject`, `/reimburse`, `/reports/summary`, `/reports/employees/{employeeId}` | Submit, `mine`, read and history any user; full list, review, reimburse and reports Manager or above |
@@ -29,6 +34,14 @@ The live Swagger document has 131 paths and 175 operations. "Any user" is the
 | Notifications | `/api/notifications` GET, POST; `/unread-count`; `/{id}/read`; `/read-all`; `/preferences` GET, PUT; `/api/employees/{employeeId}/notification-preferences` GET, PUT | Own notifications and preferences any user; POST and other employees' preferences HR or Admin |
 | Recruitment | `/api/recruitment/` `job-openings` (+`open`, `close`), `candidates`, `applications` (+`advance`, `reject`, `withdraw`, `accept-offer`), `interviews` (+`complete`, `cancel`), `offers` (+`extend`, `accept`, `decline`, `expire`, `withdraw`), `onboarding` (`employees/{employeeId}`, `tasks`, `tasks/{id}/complete`, `tasks/{id}/skip`), documents for candidates and employees, `documents/{id}` DELETE | HR or Admin, except job opening reads (any user) and interview reads and complete, onboarding reads and task updates (Manager or above) |
 | Dashboards | `/api/dashboard/hr`, `/finance`, `/employee/{employeeId}`, `/manager/{managerId}` | hr and finance HR or Admin; employee any user; manager Manager or above |
+| Custom fields | `/api/custom-fields` GET, POST; `/{id}` DELETE; `/api/custom-fields/{entityType}/{entityId}/values` GET, `/{fieldId}` PUT | Reads any user; definitions Admin only; values any user |
+| Workflows | `/api/workflows/definitions` GET, POST; `/api/workflows/instances/{id}` GET, `/advance` | Reads any user; defining a workflow Admin only; advancing an instance Manager or above. **Not yet started by any module** — see `docs/roadmap-and-risks.md` |
+| Reports | `/api/reports/fields` GET (the field catalog per source module); `/api/reports` GET, POST; `/{id}` GET, DELETE; `/{id}/export` GET (`?format=csv` default or `xlsx`) | Any user |
+| Benefits | `/api/benefit-plans` GET, POST; `/{id}` PUT; `/api/dependents` GET, POST; `/{id}` DELETE; `/api/benefit-enrollments` GET, POST; `/{id}/terminate` | Reads and adding dependents any user; plan/enrollment writes HR or Admin |
+| Helpdesk | `/api/helpdesk-cases` GET, POST; `/{id}` GET; `/{id}/assign`, `/status`; `/{id}/comments` GET, POST | Create, read and comment any user; assign and status change HR or Admin |
+| Surveys | `/api/surveys` GET, POST; `/{id}` GET; `/{id}/open`, `/close`, `/enps`; `/{id}/responses` POST | Reads and submitting a response any user; create/open/close/eNPS HR or Admin |
+| Offboarding | `/api/offboarding/employees/{employeeId}` GET; `/tasks/{id}/complete`, `/skip` | HR or Admin (mirrors onboarding's own policy) |
+| Webhooks | `/api/webhooks` GET, POST; `/{id}` PUT, DELETE; `/{id}/deliveries` GET | Admin only (subscriptions hold URLs/secrets) |
 | Audit | `GET /api/audit-logs` | HR or Admin |
 | Auth | `POST /api/auth/login` | Anonymous; 404 while `Auth__Enabled` is false |
 | System, health | `GET /api/system/info`; `/health`, `/health/live`, `/health/ready` | Anonymous. Health is never rate limited; `live` runs no checks, `ready` checks the database |
@@ -52,24 +65,29 @@ the caller; treat that as unproven until verified for the route you rely on.
 
 ## Authentication
 
-Controlled by `Auth__Enabled` (default `false`). Roles: Admin, HR, Manager, Employee.
-Policies: `Authenticated`, `ManagerOrAbove` (Manager, HR, Admin), `HrOrAdmin`, and
-`AdminOnly` (defined, used by no route). There are no permissions or role tables.
+Controlled by `Auth__Enabled` (default `false`). Each tenant seeds four built-in roles
+(Admin, HR, Manager, Employee) from a `DefaultRolePermissions` map, but roles are now
+dynamic: an Admin can create further custom roles and edit any role's permission grants via
+`POST/PUT/DELETE /api/tenants/{tenantId}/roles` (gated on the `admin.roles` permission).
+Most routes are authorized against a permission code from the global `Permission` catalog
+(`GET /api/permissions`), resolved per request from the caller's `RolePermission` grants
+(`IPermissionResolver`, cached ~30s so a grant change takes effect without re-login) — not
+the raw JWT role claim. `Authenticated` and `AdminOnly` remain as coarse policies for
+routes that aren't about one feature (self-service reads, tenant/user bootstrap).
+`GET /api/me` returns the caller's resolved `role`, `roleId` and `permissions` for the web
+app to drive its own nav/page gating.
 
 - **Disabled:** every policy passes, so all endpoints are open. The API logs a warning at
   startup. Use this only for local development.
-- **Enabled:** JWT bearer tokens. `POST /api/auth/login` with `{ "email", "password" }`
-  returns an access token; send it as `Authorization: Bearer <token>`. Anything not marked
-  anonymous requires a signed-in user. Tokens last 60 minutes by default; there is no refresh
-  token and no logout.
+- **Enabled:** JWT bearer tokens, scoped to a tenant. `POST /api/tenants` creates a tenant
+  and its first Admin user; `POST /api/auth/login` with `{ "tenantSlug", "email", "password" }`
+  returns an access token carrying a `tenant_id` claim; send it as
+  `Authorization: Bearer <token>`. Anything not marked anonymous requires a signed-in user.
+  Tokens last 60 minutes by default; there is no refresh token and no logout.
 - Needs `Auth__JwtKey` (32+ characters, never committed). In Development a missing key
   gives an ephemeral one; elsewhere the API refuses to start.
-- **Dev-login limits.** Users come from `Auth:DevUsers` in configuration, with plaintext
-  passwords from environment variables or user-secrets. No user table, hashing, lockout,
-  password change or identity provider. Not production authentication.
-
-`.env.example` defines no dev users. Add `Auth__DevUsers__0__Email`, `__Password`, `__Role`
-and `__EmployeeId` to your `.env` (and to the api service's environment) to log in.
+- **Still dev-grade.** Passwords are hashed (`Microsoft.AspNetCore.Identity.PasswordHasher`),
+  but there is still no lockout, password change, refresh token or real identity provider.
 
 ## Errors
 

@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using PeopleHub.Api.Auth;
 using PeopleHub.Data;
 using PeopleHub.Data.Entities;
+using PeopleHub.Data.Modules.Identity;
 using PeopleHub.Data.Services;
 using static PeopleHub.Api.Endpoints.EndpointSupport;
 
@@ -67,7 +68,7 @@ public static class LeaveEndpoints
             .Produces<LeaveTypeResponse>(StatusCodes.Status201Created)
             .ProducesProblem(StatusCodes.Status400BadRequest)
             .ProducesProblem(StatusCodes.Status409Conflict)
-            .RequireAuthorization(PeopleHubPolicies.HrOrAdmin);
+            .RequireAuthorization(PermissionCatalog.LeaveManage);
 
         routes.MapGet("/api/employees/{employeeId:guid}/leave-balances", async (
                 Guid employeeId, int? year, int? page, int? pageSize, PeopleHubDbContext db, CancellationToken ct) =>
@@ -167,7 +168,7 @@ public static class LeaveEndpoints
             .ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status409Conflict)
             .ProducesProblem(StatusCodes.Status422UnprocessableEntity)
-            .RequireAuthorization(PeopleHubPolicies.ManagerOrAbove);
+            .RequireAuthorization(PermissionCatalog.LeaveApprove);
 
         requests.MapPost("/{id:guid}/reject", async (Guid id, RejectLeaveRequest request, PeopleHubDbContext db, CancellationToken ct) =>
             {
@@ -191,7 +192,7 @@ public static class LeaveEndpoints
             .ProducesProblem(StatusCodes.Status400BadRequest)
             .ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status409Conflict)
-            .RequireAuthorization(PeopleHubPolicies.ManagerOrAbove);
+            .RequireAuthorization(PermissionCatalog.LeaveApprove);
 
         requests.MapPost("/{id:guid}/cancel", async (Guid id, CancelLeaveRequest request, ILeaveService service, CancellationToken ct) =>
             {
@@ -205,7 +206,50 @@ public static class LeaveEndpoints
             .ProducesProblem(StatusCodes.Status409Conflict)
             .RequireAuthorization(PeopleHubPolicies.Authenticated);
 
+        MapLeavePolicies(routes);
+
         return routes;
+    }
+
+    private static void MapLeavePolicies(IEndpointRouteBuilder routes)
+    {
+        RouteGroupBuilder policies = routes.MapGroup("/api/leave-policies").WithTags("Leave");
+
+        policies.MapGet("/", async (Guid? leaveTypeId, ILeavePolicyService service, CancellationToken ct) =>
+                TypedResults.Ok(await service.ListAsync(leaveTypeId, ct)))
+            .WithSummary("List tenant-configured leave policies, optionally for one leave type")
+            .Produces<IReadOnlyList<LeavePolicyDto>>()
+            .RequireAuthorization(PeopleHubPolicies.Authenticated);
+
+        policies.MapPost("/", async (LeavePolicyBody body, ILeavePolicyService service, CancellationToken ct) =>
+            {
+                LeavePolicyDto created = await service.CreateAsync(new LeavePolicyInput(
+                    body.LeaveTypeId, body.DesignationId, body.AccrualDaysPerYear, body.MaxCarryForwardDays, body.MaxBalanceDays), ct);
+                return Results.Created($"/api/leave-policies/{created.Id}", created);
+            })
+            .WithSummary("Define a leave policy for a leave type, optionally narrowed to a designation")
+            .Produces<LeavePolicyDto>(StatusCodes.Status201Created)
+            .ProducesProblem(StatusCodes.Status400BadRequest)
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict)
+            .RequireAuthorization(PermissionCatalog.LeaveManage);
+
+        policies.MapPut("/{id:guid}", async (Guid id, LeavePolicyBody body, ILeavePolicyService service, CancellationToken ct) =>
+                TypedResults.Ok(await service.UpdateAsync(id, new LeavePolicyInput(
+                    body.LeaveTypeId, body.DesignationId, body.AccrualDaysPerYear, body.MaxCarryForwardDays, body.MaxBalanceDays), ct)))
+            .Produces<LeavePolicyDto>()
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict)
+            .RequireAuthorization(PermissionCatalog.LeaveManage);
+
+        policies.MapDelete("/{id:guid}", async (Guid id, ILeavePolicyService service, CancellationToken ct) =>
+            {
+                await service.DeleteAsync(id, ct);
+                return Results.NoContent();
+            })
+            .Produces(StatusCodes.Status204NoContent)
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .RequireAuthorization(PermissionCatalog.LeaveManage);
     }
 
     private static LeaveTypeResponse ToResponse(LeaveType t) => new(t.Id, t.Name, t.DefaultDaysPerYear, t.IsPaid);
@@ -216,3 +260,10 @@ public static class LeaveEndpoints
         new(r.Id, r.EmployeeId, r.LeaveTypeId, r.StartDate, r.EndDate, r.Days, r.Reason, r.Status,
             r.ReviewedById, r.ReviewedAt, r.CancelledById, r.CancelledAt);
 }
+
+public sealed record LeavePolicyBody(
+    [property: Required] Guid LeaveTypeId,
+    Guid? DesignationId,
+    [property: Range(0, 366)] decimal AccrualDaysPerYear,
+    [property: Range(0, 366)] decimal MaxCarryForwardDays,
+    [property: Range(0, 366)] decimal MaxBalanceDays);

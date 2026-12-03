@@ -11,9 +11,10 @@ export default function LoginPage() {
   const { ready, authEnabled, session, login } = useAuth();
   const router = useRouter();
   const toast = useToast();
+  const [tenantSlug, setTenantSlug] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [errors, setErrors] = useState<{ email?: string; password?: string }>({});
+  const [errors, setErrors] = useState<{ tenantSlug?: string; email?: string; password?: string }>({});
   const [formError, setFormError] = useState<{ title: string; detail: string | null } | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -24,6 +25,7 @@ export default function LoginPage() {
   async function onSubmit(event: FormEvent) {
     event.preventDefault();
     const next: typeof errors = {};
+    if (tenantSlug.trim() === "") next.tenantSlug = "Organization is required.";
     if (email.trim() === "") next.email = "Email is required.";
     if (password === "") next.password = "Password is required.";
     setErrors(next);
@@ -32,7 +34,7 @@ export default function LoginPage() {
     setBusy(true);
     setFormError(null);
     try {
-      await login(email.trim(), password);
+      await login(tenantSlug.trim(), email.trim(), password);
       toast.success("Signed in.");
       router.replace("/");
     } catch (cause) {
@@ -47,6 +49,9 @@ export default function LoginPage() {
       <Card title="Sign in to PeopleHub">
         <form onSubmit={onSubmit} noValidate className="space-y-4">
           {formError && <ErrorAlert error={formError} />}
+          <Field label="Organization" htmlFor="login-tenant" error={errors.tenantSlug}>
+            <input id="login-tenant" type="text" autoComplete="organization" placeholder="acme" className={inputClass} value={tenantSlug} onChange={(e) => setTenantSlug(e.target.value)} />
+          </Field>
           <Field label="Email" htmlFor="login-email" error={errors.email}>
             <input id="login-email" type="email" autoComplete="username" className={inputClass} value={email} onChange={(e) => setEmail(e.target.value)} />
           </Field>

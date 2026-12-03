@@ -1,6 +1,5 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Design;
-using PeopleHub.Data.Providers;
 
 namespace PeopleHub.Data.Migrations.SqlServer;
 
@@ -19,7 +18,7 @@ public sealed class DesignTimeDbContextFactory : IDesignTimeDbContextFactory<Peo
         }
 
         var optionsBuilder = new DbContextOptionsBuilder<PeopleHubDbContext>();
-        DependencyInjection.ConfigurePeopleHubOptions(optionsBuilder, DatabaseProvider.SqlServer, connectionString);
+        DependencyInjection.ConfigurePeopleHubOptions(optionsBuilder, connectionString);
         return new PeopleHubDbContext(optionsBuilder.Options);
     }
 }

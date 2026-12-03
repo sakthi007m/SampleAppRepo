@@ -172,3 +172,46 @@ public class DuplicateAssetTagException : PeopleHubDomainException
 
     public string Tag { get; }
 }
+
+/// <summary>Another tenant already uses the slug.</summary>
+public class DuplicateTenantSlugException : PeopleHubDomainException
+{
+    public DuplicateTenantSlugException(string slug)
+        : base($"A tenant with slug '{slug}' already exists.")
+    {
+        Slug = slug;
+    }
+
+    public string Slug { get; }
+}
+
+/// <summary>Another user account in the tenant already uses the email.</summary>
+public class DuplicateUserEmailException : PeopleHubDomainException
+{
+    public DuplicateUserEmailException(string email)
+        : base($"A user with email '{email}' already exists in this tenant.")
+    {
+        Email = email;
+    }
+
+    public string Email { get; }
+}
+
+/// <summary>A built-in role (Admin, HR, Manager, Employee) cannot be renamed or deleted.</summary>
+public class SystemRoleImmutableException : PeopleHubDomainException
+{
+    public SystemRoleImmutableException(string roleName)
+        : base($"'{roleName}' is a built-in role and cannot be renamed or deleted.")
+    {
+        RoleName = roleName;
+    }
+
+    public string RoleName { get; }
+}
+
+/// <summary>A role still has users assigned to it, or the change would leave the tenant with no
+/// role able to manage roles/permissions.</summary>
+public class RoleInUseException : PeopleHubDomainException
+{
+    public RoleInUseException(string message) : base(message) { }
+}

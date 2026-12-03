@@ -17,7 +17,7 @@ namespace PeopleHub.Data.Migrations.SqlServer.Migrations
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "8.0.11")
+                .HasAnnotation("ProductVersion", "10.0.4")
                 .HasAnnotation("Relational:MaxIdentifierLength", 128);
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
@@ -74,6 +74,10 @@ namespace PeopleHub.Data.Migrations.SqlServer.Migrations
                         .HasColumnType("nvarchar(50)")
                         .HasColumnName("tag");
 
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("tenant_id");
+
                     b.Property<DateTimeOffset>("UpdatedAt")
                         .HasColumnType("datetimeoffset")
                         .HasColumnName("updated_at");
@@ -84,9 +88,12 @@ namespace PeopleHub.Data.Migrations.SqlServer.Migrations
                     b.HasIndex("Status")
                         .HasDatabaseName("ix_assets_status");
 
-                    b.HasIndex("Tag")
+                    b.HasIndex("TenantId")
+                        .HasDatabaseName("ix_assets_tenant_id");
+
+                    b.HasIndex("TenantId", "Tag")
                         .IsUnique()
-                        .HasDatabaseName("ix_assets_tag");
+                        .HasDatabaseName("ix_assets_tenant_id_tag");
 
                     b.ToTable("assets", null, t =>
                         {
@@ -125,6 +132,10 @@ namespace PeopleHub.Data.Migrations.SqlServer.Migrations
                         .HasColumnType("datetimeoffset")
                         .HasColumnName("returned_at");
 
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("tenant_id");
+
                     b.Property<DateTimeOffset>("UpdatedAt")
                         .HasColumnType("datetimeoffset")
                         .HasColumnName("updated_at");
@@ -136,6 +147,9 @@ namespace PeopleHub.Data.Migrations.SqlServer.Migrations
                         .IsUnique()
                         .HasDatabaseName("ux_asset_assignments_asset_open")
                         .HasFilter("[returned_at] IS NULL");
+
+                    b.HasIndex("TenantId")
+                        .HasDatabaseName("ix_asset_assignments_tenant_id");
 
                     b.HasIndex("EmployeeId", "AssignedAt")
                         .HasDatabaseName("ix_asset_assignments_employee_id_assigned_at");
@@ -201,6 +215,10 @@ namespace PeopleHub.Data.Migrations.SqlServer.Migrations
                         .HasColumnType("nvarchar(30)")
                         .HasColumnName("status");
 
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("tenant_id");
+
                     b.Property<DateTimeOffset>("UpdatedAt")
                         .HasColumnType("datetimeoffset")
                         .HasColumnName("updated_at");
@@ -216,6 +234,9 @@ namespace PeopleHub.Data.Migrations.SqlServer.Migrations
 
                     b.HasIndex("Status")
                         .HasDatabaseName("ix_attendance_corrections_status");
+
+                    b.HasIndex("TenantId")
+                        .HasDatabaseName("ix_attendance_corrections_tenant_id");
 
                     b.HasIndex("EmployeeId", "Date")
                         .HasDatabaseName("ix_attendance_corrections_employee_id_date");
@@ -258,6 +279,10 @@ namespace PeopleHub.Data.Migrations.SqlServer.Migrations
                         .HasColumnType("nvarchar(30)")
                         .HasColumnName("status");
 
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("tenant_id");
+
                     b.Property<DateTimeOffset>("UpdatedAt")
                         .HasColumnType("datetimeoffset")
                         .HasColumnName("updated_at");
@@ -267,6 +292,9 @@ namespace PeopleHub.Data.Migrations.SqlServer.Migrations
 
                     b.HasIndex("Status")
                         .HasDatabaseName("ix_attendance_status");
+
+                    b.HasIndex("TenantId")
+                        .HasDatabaseName("ix_attendance_tenant_id");
 
                     b.HasIndex("EmployeeId", "Date")
                         .IsUnique()
@@ -318,16 +346,156 @@ namespace PeopleHub.Data.Migrations.SqlServer.Migrations
                         .HasColumnType("nvarchar(max)")
                         .HasColumnName("old_values");
 
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("tenant_id");
+
                     b.HasKey("Id")
                         .HasName("pk_audit_logs");
 
                     b.HasIndex("CreatedAt")
                         .HasDatabaseName("ix_audit_logs_created_at");
 
+                    b.HasIndex("TenantId")
+                        .HasDatabaseName("ix_audit_logs_tenant_id");
+
                     b.HasIndex("EntityName", "EntityId")
                         .HasDatabaseName("ix_audit_logs_entity_name_entity_id");
 
                     b.ToTable("audit_logs", (string)null);
+                });
+
+            modelBuilder.Entity("PeopleHub.Data.Entities.BenefitEnrollment", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("BenefitPlanId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("benefit_plan_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("datetimeoffset")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("DependentId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("dependent_id");
+
+                    b.Property<DateOnly>("EffectiveFrom")
+                        .HasColumnType("date")
+                        .HasColumnName("effective_from");
+
+                    b.Property<DateOnly?>("EffectiveTo")
+                        .HasColumnType("date")
+                        .HasColumnName("effective_to");
+
+                    b.Property<Guid>("EmployeeId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("employee_id");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)")
+                        .HasColumnName("status");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("datetimeoffset")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("Id")
+                        .HasName("pk_benefit_enrollments");
+
+                    b.HasIndex("BenefitPlanId")
+                        .HasDatabaseName("ix_benefit_enrollments_benefit_plan_id");
+
+                    b.HasIndex("DependentId")
+                        .HasDatabaseName("ix_benefit_enrollments_dependent_id");
+
+                    b.HasIndex("Status")
+                        .HasDatabaseName("ix_benefit_enrollments_status");
+
+                    b.HasIndex("TenantId")
+                        .HasDatabaseName("ix_benefit_enrollments_tenant_id");
+
+                    b.HasIndex("EmployeeId", "BenefitPlanId")
+                        .HasDatabaseName("ix_benefit_enrollments_employee_id_benefit_plan_id");
+
+                    b.ToTable("benefit_enrollments", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_benefit_enrollments_dates", "effective_to IS NULL OR effective_to >= effective_from");
+                        });
+                });
+
+            modelBuilder.Entity("PeopleHub.Data.Entities.BenefitPlan", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("datetimeoffset")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)")
+                        .HasColumnName("description");
+
+                    b.Property<decimal>("EmployeeCostPerMonth")
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("employee_cost_per_month");
+
+                    b.Property<decimal>("EmployerCostPerMonth")
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("employer_cost_per_month");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("bit")
+                        .HasColumnName("is_active");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)")
+                        .HasColumnName("name");
+
+                    b.Property<string>("PlanType")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)")
+                        .HasColumnName("plan_type");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("datetimeoffset")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("Id")
+                        .HasName("pk_benefit_plans");
+
+                    b.HasIndex("TenantId")
+                        .HasDatabaseName("ix_benefit_plans_tenant_id");
+
+                    b.HasIndex("TenantId", "Name")
+                        .IsUnique()
+                        .HasDatabaseName("ix_benefit_plans_tenant_id_name");
+
+                    b.ToTable("benefit_plans", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_benefit_plans_employee_cost_nonnegative", "employee_cost_per_month >= 0");
+
+                            t.HasCheckConstraint("ck_benefit_plans_employer_cost_nonnegative", "employer_cost_per_month >= 0");
+                        });
                 });
 
             modelBuilder.Entity("PeopleHub.Data.Entities.Candidate", b =>
@@ -368,6 +536,10 @@ namespace PeopleHub.Data.Migrations.SqlServer.Migrations
                         .HasColumnType("nvarchar(2000)")
                         .HasColumnName("resume_url");
 
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("tenant_id");
+
                     b.Property<DateTimeOffset>("UpdatedAt")
                         .HasColumnType("datetimeoffset")
                         .HasColumnName("updated_at");
@@ -375,11 +547,111 @@ namespace PeopleHub.Data.Migrations.SqlServer.Migrations
                     b.HasKey("Id")
                         .HasName("pk_candidates");
 
-                    b.HasIndex("Email")
+                    b.HasIndex("TenantId")
+                        .HasDatabaseName("ix_candidates_tenant_id");
+
+                    b.HasIndex("TenantId", "Email")
                         .IsUnique()
-                        .HasDatabaseName("ix_candidates_email");
+                        .HasDatabaseName("ix_candidates_tenant_id_email");
 
                     b.ToTable("candidates", (string)null);
+                });
+
+            modelBuilder.Entity("PeopleHub.Data.Entities.CustomFieldDefinition", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("datetimeoffset")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("DataType")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)")
+                        .HasColumnName("data_type");
+
+                    b.Property<string>("EntityType")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)")
+                        .HasColumnName("entity_type");
+
+                    b.Property<bool>("IsRequired")
+                        .HasColumnType("bit")
+                        .HasColumnName("is_required");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)")
+                        .HasColumnName("name");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("datetimeoffset")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("Id")
+                        .HasName("pk_custom_field_definitions");
+
+                    b.HasIndex("TenantId")
+                        .HasDatabaseName("ix_custom_field_definitions_tenant_id");
+
+                    b.HasIndex("TenantId", "EntityType", "Name")
+                        .IsUnique()
+                        .HasDatabaseName("ix_custom_field_definitions_tenant_id_entity_type_name");
+
+                    b.ToTable("custom_field_definitions", (string)null);
+                });
+
+            modelBuilder.Entity("PeopleHub.Data.Entities.CustomFieldValue", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("datetimeoffset")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid>("EntityId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("entity_id");
+
+                    b.Property<Guid>("FieldId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("field_id");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("datetimeoffset")
+                        .HasColumnName("updated_at");
+
+                    b.Property<string>("Value")
+                        .HasMaxLength(2000)
+                        .HasColumnType("nvarchar(2000)")
+                        .HasColumnName("value");
+
+                    b.HasKey("Id")
+                        .HasName("pk_custom_field_values");
+
+                    b.HasIndex("TenantId")
+                        .HasDatabaseName("ix_custom_field_values_tenant_id");
+
+                    b.HasIndex("FieldId", "EntityId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_custom_field_values_field_id_entity_id");
+
+                    b.ToTable("custom_field_values", (string)null);
                 });
 
             modelBuilder.Entity("PeopleHub.Data.Entities.Department", b =>
@@ -403,6 +675,10 @@ namespace PeopleHub.Data.Migrations.SqlServer.Migrations
                         .HasColumnType("nvarchar(150)")
                         .HasColumnName("name");
 
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("tenant_id");
+
                     b.Property<DateTimeOffset>("UpdatedAt")
                         .HasColumnType("datetimeoffset")
                         .HasColumnName("updated_at");
@@ -410,11 +686,70 @@ namespace PeopleHub.Data.Migrations.SqlServer.Migrations
                     b.HasKey("Id")
                         .HasName("pk_departments");
 
-                    b.HasIndex("Name")
+                    b.HasIndex("TenantId")
+                        .HasDatabaseName("ix_departments_tenant_id");
+
+                    b.HasIndex("TenantId", "Name")
                         .IsUnique()
-                        .HasDatabaseName("ix_departments_name");
+                        .HasDatabaseName("ix_departments_tenant_id_name");
 
                     b.ToTable("departments", (string)null);
+                });
+
+            modelBuilder.Entity("PeopleHub.Data.Entities.Dependent", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("datetimeoffset")
+                        .HasColumnName("created_at");
+
+                    b.Property<DateOnly?>("DateOfBirth")
+                        .HasColumnType("date")
+                        .HasColumnName("date_of_birth");
+
+                    b.Property<Guid>("EmployeeId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("employee_id");
+
+                    b.Property<string>("FirstName")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)")
+                        .HasColumnName("first_name");
+
+                    b.Property<string>("LastName")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)")
+                        .HasColumnName("last_name");
+
+                    b.Property<string>("Relationship")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)")
+                        .HasColumnName("relationship");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("datetimeoffset")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("Id")
+                        .HasName("pk_dependents");
+
+                    b.HasIndex("EmployeeId")
+                        .HasDatabaseName("ix_dependents_employee_id");
+
+                    b.HasIndex("TenantId")
+                        .HasDatabaseName("ix_dependents_tenant_id");
+
+                    b.ToTable("dependents", (string)null);
                 });
 
             modelBuilder.Entity("PeopleHub.Data.Entities.Designation", b =>
@@ -431,6 +766,10 @@ namespace PeopleHub.Data.Migrations.SqlServer.Migrations
                         .HasColumnType("int")
                         .HasColumnName("level");
 
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("tenant_id");
+
                     b.Property<string>("Title")
                         .IsRequired()
                         .HasMaxLength(150)
@@ -444,9 +783,12 @@ namespace PeopleHub.Data.Migrations.SqlServer.Migrations
                     b.HasKey("Id")
                         .HasName("pk_designations");
 
-                    b.HasIndex("Title")
+                    b.HasIndex("TenantId")
+                        .HasDatabaseName("ix_designations_tenant_id");
+
+                    b.HasIndex("TenantId", "Title")
                         .IsUnique()
-                        .HasDatabaseName("ix_designations_title");
+                        .HasDatabaseName("ix_designations_tenant_id_title");
 
                     b.ToTable("designations", null, t =>
                         {
@@ -525,6 +867,10 @@ namespace PeopleHub.Data.Migrations.SqlServer.Migrations
                         .HasColumnType("nvarchar(30)")
                         .HasColumnName("status");
 
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("tenant_id");
+
                     b.Property<DateOnly?>("TerminationDate")
                         .HasColumnType("date")
                         .HasColumnName("termination_date");
@@ -536,19 +882,11 @@ namespace PeopleHub.Data.Migrations.SqlServer.Migrations
                     b.HasKey("Id")
                         .HasName("pk_employees");
 
-                    b.HasIndex("Code")
-                        .IsUnique()
-                        .HasDatabaseName("ix_employees_code");
-
                     b.HasIndex("DepartmentId")
                         .HasDatabaseName("ix_employees_department_id");
 
                     b.HasIndex("DesignationId")
                         .HasDatabaseName("ix_employees_designation_id");
-
-                    b.HasIndex("Email")
-                        .IsUnique()
-                        .HasDatabaseName("ix_employees_email");
 
                     b.HasIndex("ManagerId")
                         .HasDatabaseName("ix_employees_manager_id");
@@ -556,9 +894,72 @@ namespace PeopleHub.Data.Migrations.SqlServer.Migrations
                     b.HasIndex("Status")
                         .HasDatabaseName("ix_employees_status");
 
+                    b.HasIndex("TenantId")
+                        .HasDatabaseName("ix_employees_tenant_id");
+
+                    b.HasIndex("TenantId", "Code")
+                        .IsUnique()
+                        .HasDatabaseName("ix_employees_tenant_id_code");
+
+                    b.HasIndex("TenantId", "Email")
+                        .IsUnique()
+                        .HasDatabaseName("ix_employees_tenant_id_email");
+
                     b.ToTable("employees", null, t =>
                         {
                             t.HasCheckConstraint("ck_employees_termination_after_hire", "termination_date IS NULL OR termination_date >= hire_date");
+                        });
+                });
+
+            modelBuilder.Entity("PeopleHub.Data.Entities.EmployeeShiftAssignment", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("datetimeoffset")
+                        .HasColumnName("created_at");
+
+                    b.Property<DateOnly>("EffectiveFrom")
+                        .HasColumnType("date")
+                        .HasColumnName("effective_from");
+
+                    b.Property<DateOnly?>("EffectiveTo")
+                        .HasColumnType("date")
+                        .HasColumnName("effective_to");
+
+                    b.Property<Guid>("EmployeeId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("employee_id");
+
+                    b.Property<Guid>("ShiftPatternId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("shift_pattern_id");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("datetimeoffset")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("Id")
+                        .HasName("pk_employee_shift_assignments");
+
+                    b.HasIndex("ShiftPatternId")
+                        .HasDatabaseName("ix_employee_shift_assignments_shift_pattern_id");
+
+                    b.HasIndex("TenantId")
+                        .HasDatabaseName("ix_employee_shift_assignments_tenant_id");
+
+                    b.HasIndex("EmployeeId", "EffectiveFrom")
+                        .HasDatabaseName("ix_employee_shift_assignments_employee_id_effective_from");
+
+                    b.ToTable("employee_shift_assignments", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_employee_shift_assignments_dates", "effective_to IS NULL OR effective_to >= effective_from");
                         });
                 });
 
@@ -636,6 +1037,10 @@ namespace PeopleHub.Data.Migrations.SqlServer.Migrations
                         .HasColumnType("nvarchar(30)")
                         .HasColumnName("status");
 
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("tenant_id");
+
                     b.Property<DateTimeOffset>("UpdatedAt")
                         .HasColumnType("datetimeoffset")
                         .HasColumnName("updated_at");
@@ -651,6 +1056,9 @@ namespace PeopleHub.Data.Migrations.SqlServer.Migrations
 
                     b.HasIndex("Status")
                         .HasDatabaseName("ix_expenses_status");
+
+                    b.HasIndex("TenantId")
+                        .HasDatabaseName("ix_expenses_tenant_id");
 
                     b.HasIndex("EmployeeId", "ExpenseDate")
                         .HasDatabaseName("ix_expenses_employee_id_expense_date");
@@ -690,11 +1098,18 @@ namespace PeopleHub.Data.Migrations.SqlServer.Migrations
                         .HasColumnType("nvarchar(500)")
                         .HasColumnName("reason");
 
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("tenant_id");
+
                     b.HasKey("Id")
                         .HasName("pk_expense_approval_events");
 
                     b.HasIndex("ActorId")
                         .HasDatabaseName("ix_expense_approval_events_actor_id");
+
+                    b.HasIndex("TenantId")
+                        .HasDatabaseName("ix_expense_approval_events_tenant_id");
 
                     b.HasIndex("ExpenseId", "CreatedAt")
                         .HasDatabaseName("ix_expense_approval_events_expense_id_created_at");
@@ -728,8 +1143,15 @@ namespace PeopleHub.Data.Migrations.SqlServer.Migrations
                         .HasColumnType("nvarchar(50)")
                         .HasColumnName("operation");
 
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("tenant_id");
+
                     b.HasKey("Id")
                         .HasName("pk_expense_idempotency_keys");
+
+                    b.HasIndex("TenantId")
+                        .HasDatabaseName("ix_expense_idempotency_keys_tenant_id");
 
                     b.HasIndex("ExpenseId", "Key", "Operation")
                         .IsUnique()
@@ -781,6 +1203,10 @@ namespace PeopleHub.Data.Migrations.SqlServer.Migrations
                         .HasColumnType("nvarchar(30)")
                         .HasColumnName("status");
 
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("tenant_id");
+
                     b.Property<string>("Title")
                         .IsRequired()
                         .HasMaxLength(250)
@@ -800,6 +1226,9 @@ namespace PeopleHub.Data.Migrations.SqlServer.Migrations
                     b.HasIndex("Status")
                         .HasDatabaseName("ix_goals_status");
 
+                    b.HasIndex("TenantId")
+                        .HasDatabaseName("ix_goals_tenant_id");
+
                     b.HasIndex("EmployeeId", "DueDate")
                         .HasDatabaseName("ix_goals_employee_id_due_date");
 
@@ -807,6 +1236,130 @@ namespace PeopleHub.Data.Migrations.SqlServer.Migrations
                         {
                             t.HasCheckConstraint("ck_goals_progress", "progress_percent >= 0 AND progress_percent <= 100");
                         });
+                });
+
+            modelBuilder.Entity("PeopleHub.Data.Entities.HelpdeskCase", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("id");
+
+                    b.Property<Guid?>("AssigneeId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("assignee_id");
+
+                    b.Property<string>("Category")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)")
+                        .HasColumnName("category");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("datetimeoffset")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(4000)
+                        .HasColumnType("nvarchar(4000)")
+                        .HasColumnName("description");
+
+                    b.Property<string>("Priority")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)")
+                        .HasColumnName("priority");
+
+                    b.Property<Guid>("RequesterId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("requester_id");
+
+                    b.Property<DateTimeOffset?>("ResolvedAt")
+                        .HasColumnType("datetimeoffset")
+                        .HasColumnName("resolved_at");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)")
+                        .HasColumnName("status");
+
+                    b.Property<string>("Subject")
+                        .IsRequired()
+                        .HasMaxLength(250)
+                        .HasColumnType("nvarchar(250)")
+                        .HasColumnName("subject");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("datetimeoffset")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("Id")
+                        .HasName("pk_helpdesk_cases");
+
+                    b.HasIndex("AssigneeId")
+                        .HasDatabaseName("ix_helpdesk_cases_assignee_id");
+
+                    b.HasIndex("RequesterId")
+                        .HasDatabaseName("ix_helpdesk_cases_requester_id");
+
+                    b.HasIndex("Status")
+                        .HasDatabaseName("ix_helpdesk_cases_status");
+
+                    b.HasIndex("TenantId")
+                        .HasDatabaseName("ix_helpdesk_cases_tenant_id");
+
+                    b.ToTable("helpdesk_cases", (string)null);
+                });
+
+            modelBuilder.Entity("PeopleHub.Data.Entities.HelpdeskCaseComment", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("AuthorId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("author_id");
+
+                    b.Property<string>("Body")
+                        .IsRequired()
+                        .HasMaxLength(4000)
+                        .HasColumnType("nvarchar(4000)")
+                        .HasColumnName("body");
+
+                    b.Property<Guid>("CaseId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("case_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("datetimeoffset")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("datetimeoffset")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("Id")
+                        .HasName("pk_helpdesk_case_comments");
+
+                    b.HasIndex("AuthorId")
+                        .HasDatabaseName("ix_helpdesk_case_comments_author_id");
+
+                    b.HasIndex("CaseId")
+                        .HasDatabaseName("ix_helpdesk_case_comments_case_id");
+
+                    b.HasIndex("TenantId")
+                        .HasDatabaseName("ix_helpdesk_case_comments_tenant_id");
+
+                    b.ToTable("helpdesk_case_comments", (string)null);
                 });
 
             modelBuilder.Entity("PeopleHub.Data.Entities.Holiday", b =>
@@ -834,6 +1387,10 @@ namespace PeopleHub.Data.Migrations.SqlServer.Migrations
                         .HasColumnType("nvarchar(200)")
                         .HasColumnName("name");
 
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("tenant_id");
+
                     b.Property<DateTimeOffset>("UpdatedAt")
                         .HasColumnType("datetimeoffset")
                         .HasColumnName("updated_at");
@@ -841,9 +1398,12 @@ namespace PeopleHub.Data.Migrations.SqlServer.Migrations
                     b.HasKey("Id")
                         .HasName("pk_holidays");
 
-                    b.HasIndex("Date")
+                    b.HasIndex("TenantId")
+                        .HasDatabaseName("ix_holidays_tenant_id");
+
+                    b.HasIndex("TenantId", "Date")
                         .IsUnique()
-                        .HasDatabaseName("ix_holidays_date");
+                        .HasDatabaseName("ix_holidays_tenant_id_date");
 
                     b.ToTable("holidays", (string)null);
                 });
@@ -890,6 +1450,10 @@ namespace PeopleHub.Data.Migrations.SqlServer.Migrations
                         .HasColumnType("nvarchar(30)")
                         .HasColumnName("status");
 
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("tenant_id");
+
                     b.Property<DateTimeOffset>("UpdatedAt")
                         .HasColumnType("datetimeoffset")
                         .HasColumnName("updated_at");
@@ -902,6 +1466,9 @@ namespace PeopleHub.Data.Migrations.SqlServer.Migrations
 
                     b.HasIndex("Status")
                         .HasDatabaseName("ix_interviews_status");
+
+                    b.HasIndex("TenantId")
+                        .HasDatabaseName("ix_interviews_tenant_id");
 
                     b.HasIndex("InterviewerId", "ScheduledAt")
                         .HasDatabaseName("ix_interviews_interviewer_id_scheduled_at");
@@ -946,6 +1513,10 @@ namespace PeopleHub.Data.Migrations.SqlServer.Migrations
                         .HasColumnType("nvarchar(30)")
                         .HasColumnName("status");
 
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("tenant_id");
+
                     b.Property<DateTimeOffset>("UpdatedAt")
                         .HasColumnType("datetimeoffset")
                         .HasColumnName("updated_at");
@@ -961,6 +1532,9 @@ namespace PeopleHub.Data.Migrations.SqlServer.Migrations
 
                     b.HasIndex("Status")
                         .HasDatabaseName("ix_job_applications_status");
+
+                    b.HasIndex("TenantId")
+                        .HasDatabaseName("ix_job_applications_tenant_id");
 
                     b.HasIndex("JobOpeningId", "CandidateId")
                         .IsUnique()
@@ -1010,6 +1584,10 @@ namespace PeopleHub.Data.Migrations.SqlServer.Migrations
                         .HasColumnType("nvarchar(30)")
                         .HasColumnName("status");
 
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("tenant_id");
+
                     b.Property<string>("Title")
                         .IsRequired()
                         .HasMaxLength(200)
@@ -1031,6 +1609,9 @@ namespace PeopleHub.Data.Migrations.SqlServer.Migrations
 
                     b.HasIndex("Status")
                         .HasDatabaseName("ix_job_openings_status");
+
+                    b.HasIndex("TenantId")
+                        .HasDatabaseName("ix_job_openings_tenant_id");
 
                     b.ToTable("job_openings", null, t =>
                         {
@@ -1068,6 +1649,10 @@ namespace PeopleHub.Data.Migrations.SqlServer.Migrations
                         .HasColumnType("rowversion")
                         .HasColumnName("row_version");
 
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("tenant_id");
+
                     b.Property<DateTimeOffset>("UpdatedAt")
                         .HasColumnType("datetimeoffset")
                         .HasColumnName("updated_at");
@@ -1086,6 +1671,9 @@ namespace PeopleHub.Data.Migrations.SqlServer.Migrations
                     b.HasIndex("LeaveTypeId")
                         .HasDatabaseName("ix_leave_balances_leave_type_id");
 
+                    b.HasIndex("TenantId")
+                        .HasDatabaseName("ix_leave_balances_tenant_id");
+
                     b.HasIndex("EmployeeId", "LeaveTypeId", "Year")
                         .IsUnique()
                         .HasDatabaseName("ix_leave_balances_employee_id_leave_type_id_year");
@@ -1095,6 +1683,66 @@ namespace PeopleHub.Data.Migrations.SqlServer.Migrations
                             t.HasCheckConstraint("ck_leave_balances_balance_nonnegative", "balance >= 0");
 
                             t.HasCheckConstraint("ck_leave_balances_used_nonnegative", "used >= 0");
+                        });
+                });
+
+            modelBuilder.Entity("PeopleHub.Data.Entities.LeavePolicy", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("id");
+
+                    b.Property<decimal>("AccrualDaysPerYear")
+                        .HasColumnType("numeric(6,2)")
+                        .HasColumnName("accrual_days_per_year");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("datetimeoffset")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("DesignationId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("designation_id");
+
+                    b.Property<Guid>("LeaveTypeId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("leave_type_id");
+
+                    b.Property<decimal>("MaxBalanceDays")
+                        .HasColumnType("numeric(6,2)")
+                        .HasColumnName("max_balance_days");
+
+                    b.Property<decimal>("MaxCarryForwardDays")
+                        .HasColumnType("numeric(6,2)")
+                        .HasColumnName("max_carry_forward_days");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("datetimeoffset")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("Id")
+                        .HasName("pk_leave_policies");
+
+                    b.HasIndex("DesignationId")
+                        .HasDatabaseName("ix_leave_policies_designation_id");
+
+                    b.HasIndex("TenantId")
+                        .HasDatabaseName("ix_leave_policies_tenant_id");
+
+                    b.HasIndex("LeaveTypeId", "DesignationId")
+                        .HasDatabaseName("ix_leave_policies_leave_type_id_designation_id");
+
+                    b.ToTable("leave_policies", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_leave_policies_accrual_nonnegative", "accrual_days_per_year >= 0");
+
+                            t.HasCheckConstraint("ck_leave_policies_carry_forward_nonnegative", "max_carry_forward_days >= 0");
+
+                            t.HasCheckConstraint("ck_leave_policies_max_balance_nonnegative", "max_balance_days >= 0");
                         });
                 });
 
@@ -1161,6 +1809,10 @@ namespace PeopleHub.Data.Migrations.SqlServer.Migrations
                         .HasColumnType("nvarchar(30)")
                         .HasColumnName("status");
 
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("tenant_id");
+
                     b.Property<DateTimeOffset>("UpdatedAt")
                         .HasColumnType("datetimeoffset")
                         .HasColumnName("updated_at");
@@ -1179,6 +1831,9 @@ namespace PeopleHub.Data.Migrations.SqlServer.Migrations
 
                     b.HasIndex("Status")
                         .HasDatabaseName("ix_leave_requests_status");
+
+                    b.HasIndex("TenantId")
+                        .HasDatabaseName("ix_leave_requests_tenant_id");
 
                     b.HasIndex("EmployeeId", "StartDate")
                         .HasDatabaseName("ix_leave_requests_employee_id_start_date");
@@ -1215,6 +1870,10 @@ namespace PeopleHub.Data.Migrations.SqlServer.Migrations
                         .HasColumnType("nvarchar(100)")
                         .HasColumnName("name");
 
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("tenant_id");
+
                     b.Property<DateTimeOffset>("UpdatedAt")
                         .HasColumnType("datetimeoffset")
                         .HasColumnName("updated_at");
@@ -1222,9 +1881,12 @@ namespace PeopleHub.Data.Migrations.SqlServer.Migrations
                     b.HasKey("Id")
                         .HasName("pk_leave_types");
 
-                    b.HasIndex("Name")
+                    b.HasIndex("TenantId")
+                        .HasDatabaseName("ix_leave_types_tenant_id");
+
+                    b.HasIndex("TenantId", "Name")
                         .IsUnique()
-                        .HasDatabaseName("ix_leave_types_name");
+                        .HasDatabaseName("ix_leave_types_tenant_id_name");
 
                     b.ToTable("leave_types", null, t =>
                         {
@@ -1263,6 +1925,10 @@ namespace PeopleHub.Data.Migrations.SqlServer.Migrations
                         .HasColumnType("uniqueidentifier")
                         .HasColumnName("recipient_id");
 
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("tenant_id");
+
                     b.Property<string>("Title")
                         .IsRequired()
                         .HasMaxLength(250)
@@ -1281,6 +1947,9 @@ namespace PeopleHub.Data.Migrations.SqlServer.Migrations
 
                     b.HasKey("Id")
                         .HasName("pk_notifications");
+
+                    b.HasIndex("TenantId")
+                        .HasDatabaseName("ix_notifications_tenant_id");
 
                     b.HasIndex("RecipientId", "CreatedAt")
                         .HasDatabaseName("ix_notifications_recipient_id_created_at");
@@ -1317,6 +1986,10 @@ namespace PeopleHub.Data.Migrations.SqlServer.Migrations
                         .HasColumnType("bit")
                         .HasColumnName("push_enabled");
 
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("tenant_id");
+
                     b.Property<string>("Type")
                         .IsRequired()
                         .HasMaxLength(100)
@@ -1330,11 +2003,120 @@ namespace PeopleHub.Data.Migrations.SqlServer.Migrations
                     b.HasKey("Id")
                         .HasName("pk_notification_preferences");
 
+                    b.HasIndex("TenantId")
+                        .HasDatabaseName("ix_notification_preferences_tenant_id");
+
                     b.HasIndex("EmployeeId", "Type")
                         .IsUnique()
                         .HasDatabaseName("ix_notification_preferences_employee_id_type");
 
                     b.ToTable("notification_preferences", (string)null);
+                });
+
+            modelBuilder.Entity("PeopleHub.Data.Entities.OffboardingChecklist", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("datetimeoffset")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid>("EmployeeId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("employee_id");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)")
+                        .HasColumnName("title");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("datetimeoffset")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("Id")
+                        .HasName("pk_offboarding_checklists");
+
+                    b.HasIndex("EmployeeId")
+                        .HasDatabaseName("ix_offboarding_checklists_employee_id");
+
+                    b.HasIndex("TenantId")
+                        .HasDatabaseName("ix_offboarding_checklists_tenant_id");
+
+                    b.ToTable("offboarding_checklists", (string)null);
+                });
+
+            modelBuilder.Entity("PeopleHub.Data.Entities.OffboardingTask", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("id");
+
+                    b.Property<Guid?>("AssigneeId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("assignee_id");
+
+                    b.Property<Guid>("ChecklistId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("checklist_id");
+
+                    b.Property<DateTimeOffset?>("CompletedAt")
+                        .HasColumnType("datetimeoffset")
+                        .HasColumnName("completed_at");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("datetimeoffset")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(2000)
+                        .HasColumnType("nvarchar(2000)")
+                        .HasColumnName("description");
+
+                    b.Property<DateOnly?>("DueDate")
+                        .HasColumnType("date")
+                        .HasColumnName("due_date");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)")
+                        .HasColumnName("status");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(250)
+                        .HasColumnType("nvarchar(250)")
+                        .HasColumnName("title");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("datetimeoffset")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("Id")
+                        .HasName("pk_offboarding_tasks");
+
+                    b.HasIndex("AssigneeId")
+                        .HasDatabaseName("ix_offboarding_tasks_assignee_id");
+
+                    b.HasIndex("TenantId")
+                        .HasDatabaseName("ix_offboarding_tasks_tenant_id");
+
+                    b.HasIndex("ChecklistId", "Status")
+                        .HasDatabaseName("ix_offboarding_tasks_checklist_id_status");
+
+                    b.ToTable("offboarding_tasks", (string)null);
                 });
 
             modelBuilder.Entity("PeopleHub.Data.Entities.Offer", b =>
@@ -1376,12 +2158,19 @@ namespace PeopleHub.Data.Migrations.SqlServer.Migrations
                         .HasColumnType("nvarchar(30)")
                         .HasColumnName("status");
 
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("tenant_id");
+
                     b.Property<DateTimeOffset>("UpdatedAt")
                         .HasColumnType("datetimeoffset")
                         .HasColumnName("updated_at");
 
                     b.HasKey("Id")
                         .HasName("pk_offers");
+
+                    b.HasIndex("TenantId")
+                        .HasDatabaseName("ix_offers_tenant_id");
 
                     b.HasIndex("JobApplicationId", "Status")
                         .HasDatabaseName("ix_offers_job_application_id_status");
@@ -1410,6 +2199,10 @@ namespace PeopleHub.Data.Migrations.SqlServer.Migrations
                         .HasColumnType("uniqueidentifier")
                         .HasColumnName("job_application_id");
 
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("tenant_id");
+
                     b.Property<string>("Title")
                         .IsRequired()
                         .HasMaxLength(200)
@@ -1428,6 +2221,9 @@ namespace PeopleHub.Data.Migrations.SqlServer.Migrations
 
                     b.HasIndex("JobApplicationId")
                         .HasDatabaseName("ix_onboarding_checklists_job_application_id");
+
+                    b.HasIndex("TenantId")
+                        .HasDatabaseName("ix_onboarding_checklists_tenant_id");
 
                     b.ToTable("onboarding_checklists", (string)null);
                 });
@@ -1469,6 +2265,10 @@ namespace PeopleHub.Data.Migrations.SqlServer.Migrations
                         .HasColumnType("nvarchar(30)")
                         .HasColumnName("status");
 
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("tenant_id");
+
                     b.Property<string>("Title")
                         .IsRequired()
                         .HasMaxLength(250)
@@ -1484,6 +2284,9 @@ namespace PeopleHub.Data.Migrations.SqlServer.Migrations
 
                     b.HasIndex("AssigneeId")
                         .HasDatabaseName("ix_onboarding_tasks_assignee_id");
+
+                    b.HasIndex("TenantId")
+                        .HasDatabaseName("ix_onboarding_tasks_tenant_id");
 
                     b.HasIndex("ChecklistId", "Status")
                         .HasDatabaseName("ix_onboarding_tasks_checklist_id_status");
@@ -1525,6 +2328,10 @@ namespace PeopleHub.Data.Migrations.SqlServer.Migrations
                         .HasColumnType("nvarchar(30)")
                         .HasColumnName("status");
 
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("tenant_id");
+
                     b.Property<decimal>("TotalGross")
                         .HasColumnType("numeric(18,2)")
                         .HasColumnName("total_gross");
@@ -1543,7 +2350,10 @@ namespace PeopleHub.Data.Migrations.SqlServer.Migrations
                     b.HasIndex("Status")
                         .HasDatabaseName("ix_payroll_runs_status");
 
-                    b.HasIndex("PeriodStart", "PeriodEnd")
+                    b.HasIndex("TenantId")
+                        .HasDatabaseName("ix_payroll_runs_tenant_id");
+
+                    b.HasIndex("TenantId", "PeriodStart", "PeriodEnd")
                         .IsUnique()
                         .HasDatabaseName("ux_payroll_runs_period_active")
                         .HasFilter("[status] <> 'Cancelled'");
@@ -1602,6 +2412,10 @@ namespace PeopleHub.Data.Migrations.SqlServer.Migrations
                         .HasColumnType("numeric(18,2)")
                         .HasColumnName("tax");
 
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("tenant_id");
+
                     b.Property<DateTimeOffset>("UpdatedAt")
                         .HasColumnType("datetimeoffset")
                         .HasColumnName("updated_at");
@@ -1614,6 +2428,9 @@ namespace PeopleHub.Data.Migrations.SqlServer.Migrations
 
                     b.HasIndex("Status")
                         .HasDatabaseName("ix_payslips_status");
+
+                    b.HasIndex("TenantId")
+                        .HasDatabaseName("ix_payslips_tenant_id");
 
                     b.HasIndex("PayrollRunId", "EmployeeId")
                         .IsUnique()
@@ -1698,6 +2515,10 @@ namespace PeopleHub.Data.Migrations.SqlServer.Migrations
                         .HasColumnType("nvarchar(30)")
                         .HasColumnName("status");
 
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("tenant_id");
+
                     b.Property<DateTimeOffset>("UpdatedAt")
                         .HasColumnType("datetimeoffset")
                         .HasColumnName("updated_at");
@@ -1714,6 +2535,9 @@ namespace PeopleHub.Data.Migrations.SqlServer.Migrations
                     b.HasIndex("Status")
                         .HasDatabaseName("ix_performance_reviews_status");
 
+                    b.HasIndex("TenantId")
+                        .HasDatabaseName("ix_performance_reviews_tenant_id");
+
                     b.HasIndex("EmployeeId", "CycleId")
                         .IsUnique()
                         .HasDatabaseName("ux_performance_reviews_employee_cycle")
@@ -1728,6 +2552,37 @@ namespace PeopleHub.Data.Migrations.SqlServer.Migrations
 
                             t.HasCheckConstraint("ck_performance_reviews_rating", "rating IS NULL OR (rating >= 0 AND rating <= 10)");
                         });
+                });
+
+            modelBuilder.Entity("PeopleHub.Data.Entities.Permission", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)")
+                        .HasColumnName("code");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("datetimeoffset")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)")
+                        .HasColumnName("description");
+
+                    b.HasKey("Id")
+                        .HasName("pk_permissions");
+
+                    b.HasIndex("Code")
+                        .IsUnique()
+                        .HasDatabaseName("ix_permissions_code");
+
+                    b.ToTable("permissions", (string)null);
                 });
 
             modelBuilder.Entity("PeopleHub.Data.Entities.PersonDocument", b =>
@@ -1775,6 +2630,10 @@ namespace PeopleHub.Data.Migrations.SqlServer.Migrations
                         .HasColumnType("nvarchar(500)")
                         .HasColumnName("storage_reference");
 
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("tenant_id");
+
                     b.Property<DateTimeOffset>("UpdatedAt")
                         .HasColumnType("datetimeoffset")
                         .HasColumnName("updated_at");
@@ -1791,6 +2650,9 @@ namespace PeopleHub.Data.Migrations.SqlServer.Migrations
 
                     b.HasIndex("EmployeeId")
                         .HasDatabaseName("ix_person_documents_employee_id");
+
+                    b.HasIndex("TenantId")
+                        .HasDatabaseName("ix_person_documents_tenant_id");
 
                     b.HasIndex("UploadedById")
                         .HasDatabaseName("ix_person_documents_uploaded_by_id");
@@ -1852,6 +2714,10 @@ namespace PeopleHub.Data.Migrations.SqlServer.Migrations
                         .HasColumnType("nvarchar(30)")
                         .HasColumnName("status");
 
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("tenant_id");
+
                     b.Property<DateTimeOffset>("UpdatedAt")
                         .HasColumnType("datetimeoffset")
                         .HasColumnName("updated_at");
@@ -1859,15 +2725,18 @@ namespace PeopleHub.Data.Migrations.SqlServer.Migrations
                     b.HasKey("Id")
                         .HasName("pk_projects");
 
-                    b.HasIndex("Code")
-                        .IsUnique()
-                        .HasDatabaseName("ix_projects_code");
-
                     b.HasIndex("ManagerId")
                         .HasDatabaseName("ix_projects_manager_id");
 
                     b.HasIndex("Status")
                         .HasDatabaseName("ix_projects_status");
+
+                    b.HasIndex("TenantId")
+                        .HasDatabaseName("ix_projects_tenant_id");
+
+                    b.HasIndex("TenantId", "Code")
+                        .IsUnique()
+                        .HasDatabaseName("ix_projects_tenant_id_code");
 
                     b.ToTable("projects", null, t =>
                         {
@@ -1912,6 +2781,10 @@ namespace PeopleHub.Data.Migrations.SqlServer.Migrations
                         .HasColumnType("date")
                         .HasColumnName("start_date");
 
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("tenant_id");
+
                     b.Property<DateTimeOffset>("UpdatedAt")
                         .HasColumnType("datetimeoffset")
                         .HasColumnName("updated_at");
@@ -1921,6 +2794,9 @@ namespace PeopleHub.Data.Migrations.SqlServer.Migrations
 
                     b.HasIndex("EmployeeId")
                         .HasDatabaseName("ix_project_assignments_employee_id");
+
+                    b.HasIndex("TenantId")
+                        .HasDatabaseName("ix_project_assignments_tenant_id");
 
                     b.HasIndex("ProjectId", "EmployeeId")
                         .IsUnique()
@@ -1988,6 +2864,10 @@ namespace PeopleHub.Data.Migrations.SqlServer.Migrations
                         .HasColumnType("nvarchar(30)")
                         .HasColumnName("status");
 
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("tenant_id");
+
                     b.Property<string>("Title")
                         .IsRequired()
                         .HasMaxLength(250)
@@ -2006,6 +2886,9 @@ namespace PeopleHub.Data.Migrations.SqlServer.Migrations
 
                     b.HasIndex("Status")
                         .HasDatabaseName("ix_tasks_status");
+
+                    b.HasIndex("TenantId")
+                        .HasDatabaseName("ix_tasks_tenant_id");
 
                     b.HasIndex("AssigneeId", "Status")
                         .HasDatabaseName("ix_tasks_assignee_id_status");
@@ -2055,11 +2938,18 @@ namespace PeopleHub.Data.Migrations.SqlServer.Migrations
                         .HasColumnType("uniqueidentifier")
                         .HasColumnName("task_id");
 
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("tenant_id");
+
                     b.HasKey("Id")
                         .HasName("pk_task_activities");
 
                     b.HasIndex("ActorId")
                         .HasDatabaseName("ix_task_activities_actor_id");
+
+                    b.HasIndex("TenantId")
+                        .HasDatabaseName("ix_task_activities_tenant_id");
 
                     b.HasIndex("TaskId", "CreatedAt")
                         .HasDatabaseName("ix_task_activities_task_id_created_at");
@@ -2091,6 +2981,10 @@ namespace PeopleHub.Data.Migrations.SqlServer.Migrations
                         .HasColumnType("uniqueidentifier")
                         .HasColumnName("task_id");
 
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("tenant_id");
+
                     b.Property<DateTimeOffset>("UpdatedAt")
                         .HasColumnType("datetimeoffset")
                         .HasColumnName("updated_at");
@@ -2104,7 +2998,62 @@ namespace PeopleHub.Data.Migrations.SqlServer.Migrations
                     b.HasIndex("TaskId")
                         .HasDatabaseName("ix_task_comments_task_id");
 
+                    b.HasIndex("TenantId")
+                        .HasDatabaseName("ix_task_comments_tenant_id");
+
                     b.ToTable("task_comments", (string)null);
+                });
+
+            modelBuilder.Entity("PeopleHub.Data.Entities.ReportDefinition", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("datetimeoffset")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("FilterJson")
+                        .HasColumnType("nvarchar(max)")
+                        .HasColumnName("filter_json");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)")
+                        .HasColumnName("name");
+
+                    b.Property<string>("SelectedFieldsJson")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)")
+                        .HasColumnName("selected_fields_json");
+
+                    b.Property<string>("SourceModule")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)")
+                        .HasColumnName("source_module");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("datetimeoffset")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("Id")
+                        .HasName("pk_report_definitions");
+
+                    b.HasIndex("TenantId")
+                        .HasDatabaseName("ix_report_definitions_tenant_id");
+
+                    b.HasIndex("TenantId", "Name")
+                        .IsUnique()
+                        .HasDatabaseName("ix_report_definitions_tenant_id_name");
+
+                    b.ToTable("report_definitions", (string)null);
                 });
 
             modelBuilder.Entity("PeopleHub.Data.Entities.ReviewCycle", b =>
@@ -2145,6 +3094,10 @@ namespace PeopleHub.Data.Migrations.SqlServer.Migrations
                         .HasColumnType("date")
                         .HasColumnName("self_assessment_due_on");
 
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("tenant_id");
+
                     b.Property<DateTimeOffset>("UpdatedAt")
                         .HasColumnType("datetimeoffset")
                         .HasColumnName("updated_at");
@@ -2152,14 +3105,92 @@ namespace PeopleHub.Data.Migrations.SqlServer.Migrations
                     b.HasKey("Id")
                         .HasName("pk_review_cycles");
 
-                    b.HasIndex("Name")
+                    b.HasIndex("TenantId")
+                        .HasDatabaseName("ix_review_cycles_tenant_id");
+
+                    b.HasIndex("TenantId", "Name")
                         .IsUnique()
-                        .HasDatabaseName("ix_review_cycles_name");
+                        .HasDatabaseName("ix_review_cycles_tenant_id_name");
 
                     b.ToTable("review_cycles", null, t =>
                         {
                             t.HasCheckConstraint("ck_review_cycles_dates", "period_end >= period_start AND self_assessment_due_on >= period_start AND manager_review_due_on >= self_assessment_due_on");
                         });
+                });
+
+            modelBuilder.Entity("PeopleHub.Data.Entities.Role", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("datetimeoffset")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)")
+                        .HasColumnName("name");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("datetimeoffset")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("Id")
+                        .HasName("pk_roles");
+
+                    b.HasIndex("TenantId")
+                        .HasDatabaseName("ix_roles_tenant_id");
+
+                    b.HasIndex("TenantId", "Name")
+                        .IsUnique()
+                        .HasDatabaseName("ix_roles_tenant_id_name");
+
+                    b.ToTable("roles", (string)null);
+                });
+
+            modelBuilder.Entity("PeopleHub.Data.Entities.RolePermission", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("datetimeoffset")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid>("PermissionId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("permission_id");
+
+                    b.Property<Guid>("RoleId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("role_id");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("tenant_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_role_permissions");
+
+                    b.HasIndex("PermissionId")
+                        .HasDatabaseName("ix_role_permissions_permission_id");
+
+                    b.HasIndex("TenantId")
+                        .HasDatabaseName("ix_role_permissions_tenant_id");
+
+                    b.HasIndex("RoleId", "PermissionId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_role_permissions_role_id_permission_id");
+
+                    b.ToTable("role_permissions", (string)null);
                 });
 
             modelBuilder.Entity("PeopleHub.Data.Entities.SalaryStructure", b =>
@@ -2207,12 +3238,19 @@ namespace PeopleHub.Data.Migrations.SqlServer.Migrations
                         .HasColumnType("numeric(9,4)")
                         .HasColumnName("tax_rate");
 
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("tenant_id");
+
                     b.Property<DateTimeOffset>("UpdatedAt")
                         .HasColumnType("datetimeoffset")
                         .HasColumnName("updated_at");
 
                     b.HasKey("Id")
                         .HasName("pk_salary_structures");
+
+                    b.HasIndex("TenantId")
+                        .HasDatabaseName("ix_salary_structures_tenant_id");
 
                     b.HasIndex("EmployeeId", "EffectiveFrom")
                         .HasDatabaseName("ix_salary_structures_employee_id_effective_from");
@@ -2225,6 +3263,298 @@ namespace PeopleHub.Data.Migrations.SqlServer.Migrations
 
                             t.HasCheckConstraint("ck_salary_structures_tax_rate", "tax_rate >= 0 AND tax_rate <= 1");
                         });
+                });
+
+            modelBuilder.Entity("PeopleHub.Data.Entities.ShiftPattern", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("datetimeoffset")
+                        .HasColumnName("created_at");
+
+                    b.Property<TimeOnly>("EndTime")
+                        .HasColumnType("time")
+                        .HasColumnName("end_time");
+
+                    b.Property<int>("GraceMinutes")
+                        .HasColumnType("int")
+                        .HasColumnName("grace_minutes");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)")
+                        .HasColumnName("name");
+
+                    b.Property<TimeOnly>("StartTime")
+                        .HasColumnType("time")
+                        .HasColumnName("start_time");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("datetimeoffset")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("Id")
+                        .HasName("pk_shift_patterns");
+
+                    b.HasIndex("TenantId")
+                        .HasDatabaseName("ix_shift_patterns_tenant_id");
+
+                    b.HasIndex("TenantId", "Name")
+                        .IsUnique()
+                        .HasDatabaseName("ix_shift_patterns_tenant_id_name");
+
+                    b.ToTable("shift_patterns", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_shift_patterns_grace_nonnegative", "grace_minutes >= 0");
+                        });
+                });
+
+            modelBuilder.Entity("PeopleHub.Data.Entities.Survey", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("id");
+
+                    b.Property<DateOnly?>("ClosesOn")
+                        .HasColumnType("date")
+                        .HasColumnName("closes_on");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("datetimeoffset")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(2000)
+                        .HasColumnType("nvarchar(2000)")
+                        .HasColumnName("description");
+
+                    b.Property<DateOnly?>("OpensOn")
+                        .HasColumnType("date")
+                        .HasColumnName("opens_on");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)")
+                        .HasColumnName("status");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)")
+                        .HasColumnName("title");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("datetimeoffset")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("Id")
+                        .HasName("pk_surveys");
+
+                    b.HasIndex("Status")
+                        .HasDatabaseName("ix_surveys_status");
+
+                    b.HasIndex("TenantId")
+                        .HasDatabaseName("ix_surveys_tenant_id");
+
+                    b.ToTable("surveys", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_surveys_dates", "closes_on IS NULL OR opens_on IS NULL OR closes_on >= opens_on");
+                        });
+                });
+
+            modelBuilder.Entity("PeopleHub.Data.Entities.SurveyAnswer", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("datetimeoffset")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid>("QuestionId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("question_id");
+
+                    b.Property<int?>("RatingValue")
+                        .HasColumnType("int")
+                        .HasColumnName("rating_value");
+
+                    b.Property<Guid>("ResponseId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("response_id");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<string>("TextValue")
+                        .HasMaxLength(2000)
+                        .HasColumnType("nvarchar(2000)")
+                        .HasColumnName("text_value");
+
+                    b.HasKey("Id")
+                        .HasName("pk_survey_answers");
+
+                    b.HasIndex("QuestionId")
+                        .HasDatabaseName("ix_survey_answers_question_id");
+
+                    b.HasIndex("TenantId")
+                        .HasDatabaseName("ix_survey_answers_tenant_id");
+
+                    b.HasIndex("ResponseId", "QuestionId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_survey_answers_response_id_question_id");
+
+                    b.ToTable("survey_answers", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_survey_answers_rating_range", "rating_value IS NULL OR (rating_value >= 0 AND rating_value <= 10)");
+                        });
+                });
+
+            modelBuilder.Entity("PeopleHub.Data.Entities.SurveyQuestion", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("datetimeoffset")
+                        .HasColumnName("created_at");
+
+                    b.Property<int>("QuestionOrder")
+                        .HasColumnType("int")
+                        .HasColumnName("question_order");
+
+                    b.Property<string>("QuestionType")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)")
+                        .HasColumnName("question_type");
+
+                    b.Property<Guid>("SurveyId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("survey_id");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<string>("Text")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)")
+                        .HasColumnName("text");
+
+                    b.HasKey("Id")
+                        .HasName("pk_survey_questions");
+
+                    b.HasIndex("TenantId")
+                        .HasDatabaseName("ix_survey_questions_tenant_id");
+
+                    b.HasIndex("SurveyId", "QuestionOrder")
+                        .IsUnique()
+                        .HasDatabaseName("ix_survey_questions_survey_id_question_order");
+
+                    b.ToTable("survey_questions", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_survey_questions_order_positive", "question_order > 0");
+                        });
+                });
+
+            modelBuilder.Entity("PeopleHub.Data.Entities.SurveyResponse", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("datetimeoffset")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid>("EmployeeId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("employee_id");
+
+                    b.Property<DateTimeOffset>("SubmittedAt")
+                        .HasColumnType("datetimeoffset")
+                        .HasColumnName("submitted_at");
+
+                    b.Property<Guid>("SurveyId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("survey_id");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("datetimeoffset")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("Id")
+                        .HasName("pk_survey_responses");
+
+                    b.HasIndex("EmployeeId")
+                        .HasDatabaseName("ix_survey_responses_employee_id");
+
+                    b.HasIndex("TenantId")
+                        .HasDatabaseName("ix_survey_responses_tenant_id");
+
+                    b.HasIndex("SurveyId", "EmployeeId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_survey_responses_survey_id_employee_id");
+
+                    b.ToTable("survey_responses", (string)null);
+                });
+
+            modelBuilder.Entity("PeopleHub.Data.Entities.Tenant", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("datetimeoffset")
+                        .HasColumnName("created_at");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("bit")
+                        .HasColumnName("is_active");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)")
+                        .HasColumnName("name");
+
+                    b.Property<string>("Slug")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)")
+                        .HasColumnName("slug");
+
+                    b.HasKey("Id")
+                        .HasName("pk_tenants");
+
+                    b.HasIndex("Slug")
+                        .IsUnique()
+                        .HasDatabaseName("ix_tenants_slug");
+
+                    b.ToTable("tenants", (string)null);
                 });
 
             modelBuilder.Entity("PeopleHub.Data.Entities.Timesheet", b =>
@@ -2274,6 +3604,10 @@ namespace PeopleHub.Data.Migrations.SqlServer.Migrations
                         .HasColumnType("datetimeoffset")
                         .HasColumnName("submitted_at");
 
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("tenant_id");
+
                     b.Property<DateTimeOffset>("UpdatedAt")
                         .HasColumnType("datetimeoffset")
                         .HasColumnName("updated_at");
@@ -2293,6 +3627,9 @@ namespace PeopleHub.Data.Migrations.SqlServer.Migrations
 
                     b.HasIndex("Status")
                         .HasDatabaseName("ix_timesheets_status");
+
+                    b.HasIndex("TenantId")
+                        .HasDatabaseName("ix_timesheets_tenant_id");
 
                     b.HasIndex("EmployeeId", "WeekStartDate")
                         .IsUnique()
@@ -2328,6 +3665,10 @@ namespace PeopleHub.Data.Migrations.SqlServer.Migrations
                         .HasColumnType("uniqueidentifier")
                         .HasColumnName("task_id");
 
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("tenant_id");
+
                     b.Property<Guid>("TimesheetId")
                         .HasColumnType("uniqueidentifier")
                         .HasColumnName("timesheet_id");
@@ -2349,6 +3690,9 @@ namespace PeopleHub.Data.Migrations.SqlServer.Migrations
                     b.HasIndex("TaskId")
                         .HasDatabaseName("ix_timesheet_entries_task_id");
 
+                    b.HasIndex("TenantId")
+                        .HasDatabaseName("ix_timesheet_entries_tenant_id");
+
                     b.HasIndex("TimesheetId", "WorkDate")
                         .HasDatabaseName("ix_timesheet_entries_timesheet_id_work_date");
 
@@ -2368,6 +3712,404 @@ namespace PeopleHub.Data.Migrations.SqlServer.Migrations
                         });
                 });
 
+            modelBuilder.Entity("PeopleHub.Data.Entities.UserAccount", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("datetimeoffset")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("Email")
+                        .IsRequired()
+                        .HasMaxLength(320)
+                        .HasColumnType("nvarchar(320)")
+                        .HasColumnName("email");
+
+                    b.Property<Guid?>("EmployeeId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("employee_id");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("bit")
+                        .HasColumnName("is_active");
+
+                    b.Property<string>("PasswordHash")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)")
+                        .HasColumnName("password_hash");
+
+                    b.Property<Guid>("RoleId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("role_id");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("datetimeoffset")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("Id")
+                        .HasName("pk_user_accounts");
+
+                    b.HasIndex("EmployeeId")
+                        .HasDatabaseName("ix_user_accounts_employee_id");
+
+                    b.HasIndex("RoleId")
+                        .HasDatabaseName("ix_user_accounts_role_id");
+
+                    b.HasIndex("TenantId")
+                        .HasDatabaseName("ix_user_accounts_tenant_id");
+
+                    b.HasIndex("TenantId", "Email")
+                        .IsUnique()
+                        .HasDatabaseName("ix_user_accounts_tenant_id_email");
+
+                    b.ToTable("user_accounts", (string)null);
+                });
+
+            modelBuilder.Entity("PeopleHub.Data.Entities.WebhookDeliveryLog", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("AttemptedAt")
+                        .HasColumnType("datetimeoffset")
+                        .HasColumnName("attempted_at");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("datetimeoffset")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("Error")
+                        .HasMaxLength(2000)
+                        .HasColumnType("nvarchar(2000)")
+                        .HasColumnName("error");
+
+                    b.Property<string>("EventType")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)")
+                        .HasColumnName("event_type");
+
+                    b.Property<int?>("StatusCode")
+                        .HasColumnType("int")
+                        .HasColumnName("status_code");
+
+                    b.Property<Guid>("SubscriptionId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("subscription_id");
+
+                    b.Property<bool>("Success")
+                        .HasColumnType("bit")
+                        .HasColumnName("success");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("tenant_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_webhook_delivery_logs");
+
+                    b.HasIndex("TenantId")
+                        .HasDatabaseName("ix_webhook_delivery_logs_tenant_id");
+
+                    b.HasIndex("SubscriptionId", "AttemptedAt")
+                        .HasDatabaseName("ix_webhook_delivery_logs_subscription_id_attempted_at");
+
+                    b.ToTable("webhook_delivery_logs", (string)null);
+                });
+
+            modelBuilder.Entity("PeopleHub.Data.Entities.WebhookSubscription", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("datetimeoffset")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("EventType")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)")
+                        .HasColumnName("event_type");
+
+                    b.Property<bool>("IsEnabled")
+                        .HasColumnType("bit")
+                        .HasColumnName("is_enabled");
+
+                    b.Property<string>("Secret")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)")
+                        .HasColumnName("secret");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("datetimeoffset")
+                        .HasColumnName("updated_at");
+
+                    b.Property<string>("Url")
+                        .IsRequired()
+                        .HasMaxLength(2000)
+                        .HasColumnType("nvarchar(2000)")
+                        .HasColumnName("url");
+
+                    b.HasKey("Id")
+                        .HasName("pk_webhook_subscriptions");
+
+                    b.HasIndex("TenantId")
+                        .HasDatabaseName("ix_webhook_subscriptions_tenant_id");
+
+                    b.HasIndex("TenantId", "EventType")
+                        .HasDatabaseName("ix_webhook_subscriptions_tenant_id_event_type");
+
+                    b.ToTable("webhook_subscriptions", (string)null);
+                });
+
+            modelBuilder.Entity("PeopleHub.Data.Entities.WorkflowDefinition", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("datetimeoffset")
+                        .HasColumnName("created_at");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("bit")
+                        .HasColumnName("is_active");
+
+                    b.Property<string>("ModuleType")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)")
+                        .HasColumnName("module_type");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)")
+                        .HasColumnName("name");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("datetimeoffset")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("Id")
+                        .HasName("pk_workflow_definitions");
+
+                    b.HasIndex("TenantId")
+                        .HasDatabaseName("ix_workflow_definitions_tenant_id");
+
+                    b.HasIndex("TenantId", "ModuleType", "IsActive")
+                        .HasDatabaseName("ix_workflow_definitions_tenant_id_module_type_is_active");
+
+                    b.ToTable("workflow_definitions", (string)null);
+                });
+
+            modelBuilder.Entity("PeopleHub.Data.Entities.WorkflowInstance", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("datetimeoffset")
+                        .HasColumnName("created_at");
+
+                    b.Property<int>("CurrentStepOrder")
+                        .HasColumnType("int")
+                        .HasColumnName("current_step_order");
+
+                    b.Property<string>("ModuleType")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)")
+                        .HasColumnName("module_type");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)")
+                        .HasColumnName("status");
+
+                    b.Property<Guid>("SubjectId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("subject_id");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("datetimeoffset")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid>("WorkflowDefinitionId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("workflow_definition_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_workflow_instances");
+
+                    b.HasIndex("TenantId")
+                        .HasDatabaseName("ix_workflow_instances_tenant_id");
+
+                    b.HasIndex("WorkflowDefinitionId")
+                        .HasDatabaseName("ix_workflow_instances_workflow_definition_id");
+
+                    b.HasIndex("ModuleType", "SubjectId")
+                        .HasDatabaseName("ix_workflow_instances_module_type_subject_id");
+
+                    b.ToTable("workflow_instances", (string)null);
+                });
+
+            modelBuilder.Entity("PeopleHub.Data.Entities.WorkflowStep", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("id");
+
+                    b.Property<Guid?>("ApproverEmployeeId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("approver_employee_id");
+
+                    b.Property<string>("ApproverRoleName")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)")
+                        .HasColumnName("approver_role_name");
+
+                    b.Property<string>("ApproverType")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)")
+                        .HasColumnName("approver_type");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("datetimeoffset")
+                        .HasColumnName("created_at");
+
+                    b.Property<decimal?>("MinAmount")
+                        .HasColumnType("decimal(18,2)")
+                        .HasColumnName("min_amount");
+
+                    b.Property<int>("StepOrder")
+                        .HasColumnType("int")
+                        .HasColumnName("step_order");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<Guid>("WorkflowDefinitionId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("workflow_definition_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_workflow_steps");
+
+                    b.HasIndex("ApproverEmployeeId")
+                        .HasDatabaseName("ix_workflow_steps_approver_employee_id");
+
+                    b.HasIndex("TenantId")
+                        .HasDatabaseName("ix_workflow_steps_tenant_id");
+
+                    b.HasIndex("WorkflowDefinitionId", "StepOrder")
+                        .IsUnique()
+                        .HasDatabaseName("ix_workflow_steps_workflow_definition_id_step_order");
+
+                    b.ToTable("workflow_steps", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_workflow_steps_order_positive", "step_order > 0");
+                        });
+                });
+
+            modelBuilder.Entity("PeopleHub.Data.Entities.WorkflowStepInstance", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset?>("ActedAt")
+                        .HasColumnType("datetimeoffset")
+                        .HasColumnName("acted_at");
+
+                    b.Property<Guid?>("ActedById")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("acted_by_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("datetimeoffset")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)")
+                        .HasColumnName("status");
+
+                    b.Property<int>("StepOrder")
+                        .HasColumnType("int")
+                        .HasColumnName("step_order");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<Guid>("WorkflowInstanceId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("workflow_instance_id");
+
+                    b.Property<Guid>("WorkflowStepId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("workflow_step_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_workflow_step_instances");
+
+                    b.HasIndex("ActedById")
+                        .HasDatabaseName("ix_workflow_step_instances_acted_by_id");
+
+                    b.HasIndex("TenantId")
+                        .HasDatabaseName("ix_workflow_step_instances_tenant_id");
+
+                    b.HasIndex("WorkflowStepId")
+                        .HasDatabaseName("ix_workflow_step_instances_workflow_step_id");
+
+                    b.HasIndex("WorkflowInstanceId", "StepOrder")
+                        .IsUnique()
+                        .HasDatabaseName("ix_workflow_step_instances_workflow_instance_id_step_order");
+
+                    b.ToTable("workflow_step_instances", (string)null);
+                });
+
+            modelBuilder.Entity("PeopleHub.Data.Entities.Asset", b =>
+                {
+                    b.HasOne("PeopleHub.Data.Entities.Tenant", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_assets_tenants_tenant_id");
+                });
+
             modelBuilder.Entity("PeopleHub.Data.Entities.AssetAssignment", b =>
                 {
                     b.HasOne("PeopleHub.Data.Entities.Asset", null)
@@ -2383,6 +4125,13 @@ namespace PeopleHub.Data.Migrations.SqlServer.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_asset_assignments_employees_employee_id");
+
+                    b.HasOne("PeopleHub.Data.Entities.Tenant", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_asset_assignments_tenants_tenant_id");
                 });
 
             modelBuilder.Entity("PeopleHub.Data.Entities.AttendanceCorrectionRequest", b =>
@@ -2405,6 +4154,13 @@ namespace PeopleHub.Data.Migrations.SqlServer.Migrations
                         .HasForeignKey("ReviewerId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .HasConstraintName("fk_attendance_corrections_employees_reviewer_id");
+
+                    b.HasOne("PeopleHub.Data.Entities.Tenant", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_attendance_corrections_tenants_tenant_id");
                 });
 
             modelBuilder.Entity("PeopleHub.Data.Entities.AttendanceRecord", b =>
@@ -2415,6 +4171,137 @@ namespace PeopleHub.Data.Migrations.SqlServer.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_attendance_employees_employee_id");
+
+                    b.HasOne("PeopleHub.Data.Entities.Tenant", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_attendance_tenants_tenant_id");
+                });
+
+            modelBuilder.Entity("PeopleHub.Data.Entities.AuditLog", b =>
+                {
+                    b.HasOne("PeopleHub.Data.Entities.Tenant", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_audit_logs_tenants_tenant_id");
+                });
+
+            modelBuilder.Entity("PeopleHub.Data.Entities.BenefitEnrollment", b =>
+                {
+                    b.HasOne("PeopleHub.Data.Entities.BenefitPlan", null)
+                        .WithMany()
+                        .HasForeignKey("BenefitPlanId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_benefit_enrollments_benefit_plans_benefit_plan_id");
+
+                    b.HasOne("PeopleHub.Data.Entities.Dependent", null)
+                        .WithMany()
+                        .HasForeignKey("DependentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_benefit_enrollments_dependents_dependent_id");
+
+                    b.HasOne("PeopleHub.Data.Entities.Employee", null)
+                        .WithMany()
+                        .HasForeignKey("EmployeeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_benefit_enrollments_employees_employee_id");
+
+                    b.HasOne("PeopleHub.Data.Entities.Tenant", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_benefit_enrollments_tenants_tenant_id");
+                });
+
+            modelBuilder.Entity("PeopleHub.Data.Entities.BenefitPlan", b =>
+                {
+                    b.HasOne("PeopleHub.Data.Entities.Tenant", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_benefit_plans_tenants_tenant_id");
+                });
+
+            modelBuilder.Entity("PeopleHub.Data.Entities.Candidate", b =>
+                {
+                    b.HasOne("PeopleHub.Data.Entities.Tenant", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_candidates_tenants_tenant_id");
+                });
+
+            modelBuilder.Entity("PeopleHub.Data.Entities.CustomFieldDefinition", b =>
+                {
+                    b.HasOne("PeopleHub.Data.Entities.Tenant", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_custom_field_definitions_tenants_tenant_id");
+                });
+
+            modelBuilder.Entity("PeopleHub.Data.Entities.CustomFieldValue", b =>
+                {
+                    b.HasOne("PeopleHub.Data.Entities.CustomFieldDefinition", null)
+                        .WithMany()
+                        .HasForeignKey("FieldId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_custom_field_values_custom_field_definitions_field_id");
+
+                    b.HasOne("PeopleHub.Data.Entities.Tenant", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_custom_field_values_tenants_tenant_id");
+                });
+
+            modelBuilder.Entity("PeopleHub.Data.Entities.Department", b =>
+                {
+                    b.HasOne("PeopleHub.Data.Entities.Tenant", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_departments_tenants_tenant_id");
+                });
+
+            modelBuilder.Entity("PeopleHub.Data.Entities.Dependent", b =>
+                {
+                    b.HasOne("PeopleHub.Data.Entities.Employee", null)
+                        .WithMany()
+                        .HasForeignKey("EmployeeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_dependents_employees_employee_id");
+
+                    b.HasOne("PeopleHub.Data.Entities.Tenant", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_dependents_tenants_tenant_id");
+                });
+
+            modelBuilder.Entity("PeopleHub.Data.Entities.Designation", b =>
+                {
+                    b.HasOne("PeopleHub.Data.Entities.Tenant", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_designations_tenants_tenant_id");
                 });
 
             modelBuilder.Entity("PeopleHub.Data.Entities.Employee", b =>
@@ -2438,6 +4325,37 @@ namespace PeopleHub.Data.Migrations.SqlServer.Migrations
                         .HasForeignKey("ManagerId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .HasConstraintName("fk_employees_employees_manager_id");
+
+                    b.HasOne("PeopleHub.Data.Entities.Tenant", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_employees_tenants_tenant_id");
+                });
+
+            modelBuilder.Entity("PeopleHub.Data.Entities.EmployeeShiftAssignment", b =>
+                {
+                    b.HasOne("PeopleHub.Data.Entities.Employee", null)
+                        .WithMany()
+                        .HasForeignKey("EmployeeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_employee_shift_assignments_employees_employee_id");
+
+                    b.HasOne("PeopleHub.Data.Entities.ShiftPattern", null)
+                        .WithMany()
+                        .HasForeignKey("ShiftPatternId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_employee_shift_assignments_shift_patterns_shift_pattern_id");
+
+                    b.HasOne("PeopleHub.Data.Entities.Tenant", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_employee_shift_assignments_tenants_tenant_id");
                 });
 
             modelBuilder.Entity("PeopleHub.Data.Entities.Expense", b =>
@@ -2460,6 +4378,13 @@ namespace PeopleHub.Data.Migrations.SqlServer.Migrations
                         .HasForeignKey("ReimbursedById")
                         .OnDelete(DeleteBehavior.Restrict)
                         .HasConstraintName("fk_expenses_employees_reimbursed_by_id");
+
+                    b.HasOne("PeopleHub.Data.Entities.Tenant", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_expenses_tenants_tenant_id");
                 });
 
             modelBuilder.Entity("PeopleHub.Data.Entities.ExpenseApprovalEvent", b =>
@@ -2477,6 +4402,13 @@ namespace PeopleHub.Data.Migrations.SqlServer.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_expense_approval_events_expenses_expense_id");
+
+                    b.HasOne("PeopleHub.Data.Entities.Tenant", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_expense_approval_events_tenants_tenant_id");
                 });
 
             modelBuilder.Entity("PeopleHub.Data.Entities.ExpenseIdempotencyKey", b =>
@@ -2487,6 +4419,13 @@ namespace PeopleHub.Data.Migrations.SqlServer.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_expense_idempotency_keys_expenses_expense_id");
+
+                    b.HasOne("PeopleHub.Data.Entities.Tenant", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_expense_idempotency_keys_tenants_tenant_id");
                 });
 
             modelBuilder.Entity("PeopleHub.Data.Entities.Goal", b =>
@@ -2503,6 +4442,70 @@ namespace PeopleHub.Data.Migrations.SqlServer.Migrations
                         .HasForeignKey("ReviewId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .HasConstraintName("fk_goals_performance_reviews_review_id");
+
+                    b.HasOne("PeopleHub.Data.Entities.Tenant", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_goals_tenants_tenant_id");
+                });
+
+            modelBuilder.Entity("PeopleHub.Data.Entities.HelpdeskCase", b =>
+                {
+                    b.HasOne("PeopleHub.Data.Entities.Employee", null)
+                        .WithMany()
+                        .HasForeignKey("AssigneeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_helpdesk_cases_employees_assignee_id");
+
+                    b.HasOne("PeopleHub.Data.Entities.Employee", null)
+                        .WithMany()
+                        .HasForeignKey("RequesterId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_helpdesk_cases_employees_requester_id");
+
+                    b.HasOne("PeopleHub.Data.Entities.Tenant", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_helpdesk_cases_tenants_tenant_id");
+                });
+
+            modelBuilder.Entity("PeopleHub.Data.Entities.HelpdeskCaseComment", b =>
+                {
+                    b.HasOne("PeopleHub.Data.Entities.Employee", null)
+                        .WithMany()
+                        .HasForeignKey("AuthorId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_helpdesk_case_comments_employees_author_id");
+
+                    b.HasOne("PeopleHub.Data.Entities.HelpdeskCase", null)
+                        .WithMany()
+                        .HasForeignKey("CaseId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_helpdesk_case_comments_helpdesk_cases_case_id");
+
+                    b.HasOne("PeopleHub.Data.Entities.Tenant", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_helpdesk_case_comments_tenants_tenant_id");
+                });
+
+            modelBuilder.Entity("PeopleHub.Data.Entities.Holiday", b =>
+                {
+                    b.HasOne("PeopleHub.Data.Entities.Tenant", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_holidays_tenants_tenant_id");
                 });
 
             modelBuilder.Entity("PeopleHub.Data.Entities.Interview", b =>
@@ -2520,6 +4523,13 @@ namespace PeopleHub.Data.Migrations.SqlServer.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_interviews_job_applications_job_application_id");
+
+                    b.HasOne("PeopleHub.Data.Entities.Tenant", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_interviews_tenants_tenant_id");
                 });
 
             modelBuilder.Entity("PeopleHub.Data.Entities.JobApplication", b =>
@@ -2543,6 +4553,13 @@ namespace PeopleHub.Data.Migrations.SqlServer.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_job_applications_job_openings_job_opening_id");
+
+                    b.HasOne("PeopleHub.Data.Entities.Tenant", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_job_applications_tenants_tenant_id");
                 });
 
             modelBuilder.Entity("PeopleHub.Data.Entities.JobOpening", b =>
@@ -2559,6 +4576,13 @@ namespace PeopleHub.Data.Migrations.SqlServer.Migrations
                         .HasForeignKey("DesignationId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .HasConstraintName("fk_job_openings_designations_designation_id");
+
+                    b.HasOne("PeopleHub.Data.Entities.Tenant", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_job_openings_tenants_tenant_id");
                 });
 
             modelBuilder.Entity("PeopleHub.Data.Entities.LeaveBalance", b =>
@@ -2576,6 +4600,36 @@ namespace PeopleHub.Data.Migrations.SqlServer.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_leave_balances_leave_types_leave_type_id");
+
+                    b.HasOne("PeopleHub.Data.Entities.Tenant", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_leave_balances_tenants_tenant_id");
+                });
+
+            modelBuilder.Entity("PeopleHub.Data.Entities.LeavePolicy", b =>
+                {
+                    b.HasOne("PeopleHub.Data.Entities.Designation", null)
+                        .WithMany()
+                        .HasForeignKey("DesignationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_leave_policies_designations_designation_id");
+
+                    b.HasOne("PeopleHub.Data.Entities.LeaveType", null)
+                        .WithMany()
+                        .HasForeignKey("LeaveTypeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_leave_policies_leave_types_leave_type_id");
+
+                    b.HasOne("PeopleHub.Data.Entities.Tenant", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_leave_policies_tenants_tenant_id");
                 });
 
             modelBuilder.Entity("PeopleHub.Data.Entities.LeaveRequest", b =>
@@ -2605,6 +4659,23 @@ namespace PeopleHub.Data.Migrations.SqlServer.Migrations
                         .HasForeignKey("ReviewedById")
                         .OnDelete(DeleteBehavior.Restrict)
                         .HasConstraintName("fk_leave_requests_employees_reviewed_by_id");
+
+                    b.HasOne("PeopleHub.Data.Entities.Tenant", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_leave_requests_tenants_tenant_id");
+                });
+
+            modelBuilder.Entity("PeopleHub.Data.Entities.LeaveType", b =>
+                {
+                    b.HasOne("PeopleHub.Data.Entities.Tenant", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_leave_types_tenants_tenant_id");
                 });
 
             modelBuilder.Entity("PeopleHub.Data.Entities.Notification", b =>
@@ -2615,6 +4686,13 @@ namespace PeopleHub.Data.Migrations.SqlServer.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_notifications_employees_recipient_id");
+
+                    b.HasOne("PeopleHub.Data.Entities.Tenant", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_notifications_tenants_tenant_id");
                 });
 
             modelBuilder.Entity("PeopleHub.Data.Entities.NotificationPreference", b =>
@@ -2625,6 +4703,53 @@ namespace PeopleHub.Data.Migrations.SqlServer.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_notification_preferences_employees_employee_id");
+
+                    b.HasOne("PeopleHub.Data.Entities.Tenant", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_notification_preferences_tenants_tenant_id");
+                });
+
+            modelBuilder.Entity("PeopleHub.Data.Entities.OffboardingChecklist", b =>
+                {
+                    b.HasOne("PeopleHub.Data.Entities.Employee", null)
+                        .WithMany()
+                        .HasForeignKey("EmployeeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_offboarding_checklists_employees_employee_id");
+
+                    b.HasOne("PeopleHub.Data.Entities.Tenant", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_offboarding_checklists_tenants_tenant_id");
+                });
+
+            modelBuilder.Entity("PeopleHub.Data.Entities.OffboardingTask", b =>
+                {
+                    b.HasOne("PeopleHub.Data.Entities.Employee", null)
+                        .WithMany()
+                        .HasForeignKey("AssigneeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_offboarding_tasks_employees_assignee_id");
+
+                    b.HasOne("PeopleHub.Data.Entities.OffboardingChecklist", null)
+                        .WithMany()
+                        .HasForeignKey("ChecklistId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_offboarding_tasks_offboarding_checklists_checklist_id");
+
+                    b.HasOne("PeopleHub.Data.Entities.Tenant", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_offboarding_tasks_tenants_tenant_id");
                 });
 
             modelBuilder.Entity("PeopleHub.Data.Entities.Offer", b =>
@@ -2635,6 +4760,13 @@ namespace PeopleHub.Data.Migrations.SqlServer.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_offers_job_applications_job_application_id");
+
+                    b.HasOne("PeopleHub.Data.Entities.Tenant", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_offers_tenants_tenant_id");
                 });
 
             modelBuilder.Entity("PeopleHub.Data.Entities.OnboardingChecklist", b =>
@@ -2651,6 +4783,13 @@ namespace PeopleHub.Data.Migrations.SqlServer.Migrations
                         .HasForeignKey("JobApplicationId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .HasConstraintName("fk_onboarding_checklists_job_applications_job_application_id");
+
+                    b.HasOne("PeopleHub.Data.Entities.Tenant", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_onboarding_checklists_tenants_tenant_id");
                 });
 
             modelBuilder.Entity("PeopleHub.Data.Entities.OnboardingTask", b =>
@@ -2667,6 +4806,23 @@ namespace PeopleHub.Data.Migrations.SqlServer.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_onboarding_tasks_onboarding_checklists_checklist_id");
+
+                    b.HasOne("PeopleHub.Data.Entities.Tenant", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_onboarding_tasks_tenants_tenant_id");
+                });
+
+            modelBuilder.Entity("PeopleHub.Data.Entities.PayrollRun", b =>
+                {
+                    b.HasOne("PeopleHub.Data.Entities.Tenant", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_payroll_runs_tenants_tenant_id");
                 });
 
             modelBuilder.Entity("PeopleHub.Data.Entities.Payslip", b =>
@@ -2684,6 +4840,13 @@ namespace PeopleHub.Data.Migrations.SqlServer.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_payslips_payroll_runs_payroll_run_id");
+
+                    b.HasOne("PeopleHub.Data.Entities.Tenant", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_payslips_tenants_tenant_id");
                 });
 
             modelBuilder.Entity("PeopleHub.Data.Entities.PerformanceReview", b =>
@@ -2707,6 +4870,13 @@ namespace PeopleHub.Data.Migrations.SqlServer.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_performance_reviews_employees_reviewer_id");
+
+                    b.HasOne("PeopleHub.Data.Entities.Tenant", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_performance_reviews_tenants_tenant_id");
                 });
 
             modelBuilder.Entity("PeopleHub.Data.Entities.PersonDocument", b =>
@@ -2723,6 +4893,13 @@ namespace PeopleHub.Data.Migrations.SqlServer.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .HasConstraintName("fk_person_documents_employees_employee_id");
 
+                    b.HasOne("PeopleHub.Data.Entities.Tenant", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_person_documents_tenants_tenant_id");
+
                     b.HasOne("PeopleHub.Data.Entities.Employee", null)
                         .WithMany()
                         .HasForeignKey("UploadedById")
@@ -2738,6 +4915,13 @@ namespace PeopleHub.Data.Migrations.SqlServer.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_projects_employees_manager_id");
+
+                    b.HasOne("PeopleHub.Data.Entities.Tenant", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_projects_tenants_tenant_id");
                 });
 
             modelBuilder.Entity("PeopleHub.Data.Entities.ProjectAssignment", b =>
@@ -2755,6 +4939,13 @@ namespace PeopleHub.Data.Migrations.SqlServer.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_project_assignments_projects_project_id");
+
+                    b.HasOne("PeopleHub.Data.Entities.Tenant", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_project_assignments_tenants_tenant_id");
                 });
 
             modelBuilder.Entity("PeopleHub.Data.Entities.ProjectTask", b =>
@@ -2771,6 +4962,13 @@ namespace PeopleHub.Data.Migrations.SqlServer.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_tasks_projects_project_id");
+
+                    b.HasOne("PeopleHub.Data.Entities.Tenant", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_tasks_tenants_tenant_id");
                 });
 
             modelBuilder.Entity("PeopleHub.Data.Entities.ProjectTaskActivity", b =>
@@ -2787,6 +4985,13 @@ namespace PeopleHub.Data.Migrations.SqlServer.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_task_activities_tasks_task_id");
+
+                    b.HasOne("PeopleHub.Data.Entities.Tenant", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_task_activities_tenants_tenant_id");
                 });
 
             modelBuilder.Entity("PeopleHub.Data.Entities.ProjectTaskComment", b =>
@@ -2804,6 +5009,67 @@ namespace PeopleHub.Data.Migrations.SqlServer.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_task_comments_tasks_task_id");
+
+                    b.HasOne("PeopleHub.Data.Entities.Tenant", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_task_comments_tenants_tenant_id");
+                });
+
+            modelBuilder.Entity("PeopleHub.Data.Entities.ReportDefinition", b =>
+                {
+                    b.HasOne("PeopleHub.Data.Entities.Tenant", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_report_definitions_tenants_tenant_id");
+                });
+
+            modelBuilder.Entity("PeopleHub.Data.Entities.ReviewCycle", b =>
+                {
+                    b.HasOne("PeopleHub.Data.Entities.Tenant", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_review_cycles_tenants_tenant_id");
+                });
+
+            modelBuilder.Entity("PeopleHub.Data.Entities.Role", b =>
+                {
+                    b.HasOne("PeopleHub.Data.Entities.Tenant", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_roles_tenants_tenant_id");
+                });
+
+            modelBuilder.Entity("PeopleHub.Data.Entities.RolePermission", b =>
+                {
+                    b.HasOne("PeopleHub.Data.Entities.Permission", null)
+                        .WithMany()
+                        .HasForeignKey("PermissionId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_role_permissions_permissions_permission_id");
+
+                    b.HasOne("PeopleHub.Data.Entities.Role", null)
+                        .WithMany()
+                        .HasForeignKey("RoleId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_role_permissions_roles_role_id");
+
+                    b.HasOne("PeopleHub.Data.Entities.Tenant", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_role_permissions_tenants_tenant_id");
                 });
 
             modelBuilder.Entity("PeopleHub.Data.Entities.SalaryStructure", b =>
@@ -2814,6 +5080,98 @@ namespace PeopleHub.Data.Migrations.SqlServer.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_salary_structures_employees_employee_id");
+
+                    b.HasOne("PeopleHub.Data.Entities.Tenant", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_salary_structures_tenants_tenant_id");
+                });
+
+            modelBuilder.Entity("PeopleHub.Data.Entities.ShiftPattern", b =>
+                {
+                    b.HasOne("PeopleHub.Data.Entities.Tenant", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_shift_patterns_tenants_tenant_id");
+                });
+
+            modelBuilder.Entity("PeopleHub.Data.Entities.Survey", b =>
+                {
+                    b.HasOne("PeopleHub.Data.Entities.Tenant", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_surveys_tenants_tenant_id");
+                });
+
+            modelBuilder.Entity("PeopleHub.Data.Entities.SurveyAnswer", b =>
+                {
+                    b.HasOne("PeopleHub.Data.Entities.SurveyQuestion", null)
+                        .WithMany()
+                        .HasForeignKey("QuestionId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_survey_answers_survey_questions_question_id");
+
+                    b.HasOne("PeopleHub.Data.Entities.SurveyResponse", null)
+                        .WithMany()
+                        .HasForeignKey("ResponseId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_survey_answers_survey_responses_response_id");
+
+                    b.HasOne("PeopleHub.Data.Entities.Tenant", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_survey_answers_tenants_tenant_id");
+                });
+
+            modelBuilder.Entity("PeopleHub.Data.Entities.SurveyQuestion", b =>
+                {
+                    b.HasOne("PeopleHub.Data.Entities.Survey", null)
+                        .WithMany()
+                        .HasForeignKey("SurveyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_survey_questions_surveys_survey_id");
+
+                    b.HasOne("PeopleHub.Data.Entities.Tenant", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_survey_questions_tenants_tenant_id");
+                });
+
+            modelBuilder.Entity("PeopleHub.Data.Entities.SurveyResponse", b =>
+                {
+                    b.HasOne("PeopleHub.Data.Entities.Employee", null)
+                        .WithMany()
+                        .HasForeignKey("EmployeeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_survey_responses_employees_employee_id");
+
+                    b.HasOne("PeopleHub.Data.Entities.Survey", null)
+                        .WithMany()
+                        .HasForeignKey("SurveyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_survey_responses_surveys_survey_id");
+
+                    b.HasOne("PeopleHub.Data.Entities.Tenant", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_survey_responses_tenants_tenant_id");
                 });
 
             modelBuilder.Entity("PeopleHub.Data.Entities.Timesheet", b =>
@@ -2836,6 +5194,13 @@ namespace PeopleHub.Data.Migrations.SqlServer.Migrations
                         .HasForeignKey("RejectedById")
                         .OnDelete(DeleteBehavior.Restrict)
                         .HasConstraintName("fk_timesheets_employees_rejected_by_id");
+
+                    b.HasOne("PeopleHub.Data.Entities.Tenant", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_timesheets_tenants_tenant_id");
                 });
 
             modelBuilder.Entity("PeopleHub.Data.Entities.TimesheetEntry", b =>
@@ -2853,12 +5218,149 @@ namespace PeopleHub.Data.Migrations.SqlServer.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .HasConstraintName("fk_timesheet_entries_tasks_task_id");
 
+                    b.HasOne("PeopleHub.Data.Entities.Tenant", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_timesheet_entries_tenants_tenant_id");
+
                     b.HasOne("PeopleHub.Data.Entities.Timesheet", null)
                         .WithMany()
                         .HasForeignKey("TimesheetId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_timesheet_entries_timesheets_timesheet_id");
+                });
+
+            modelBuilder.Entity("PeopleHub.Data.Entities.UserAccount", b =>
+                {
+                    b.HasOne("PeopleHub.Data.Entities.Employee", null)
+                        .WithMany()
+                        .HasForeignKey("EmployeeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_user_accounts_employees_employee_id");
+
+                    b.HasOne("PeopleHub.Data.Entities.Role", null)
+                        .WithMany()
+                        .HasForeignKey("RoleId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_user_accounts_roles_role_id");
+
+                    b.HasOne("PeopleHub.Data.Entities.Tenant", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_user_accounts_tenants_tenant_id");
+                });
+
+            modelBuilder.Entity("PeopleHub.Data.Entities.WebhookDeliveryLog", b =>
+                {
+                    b.HasOne("PeopleHub.Data.Entities.WebhookSubscription", null)
+                        .WithMany()
+                        .HasForeignKey("SubscriptionId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_webhook_delivery_logs_webhook_subscriptions_subscription_id");
+
+                    b.HasOne("PeopleHub.Data.Entities.Tenant", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_webhook_delivery_logs_tenants_tenant_id");
+                });
+
+            modelBuilder.Entity("PeopleHub.Data.Entities.WebhookSubscription", b =>
+                {
+                    b.HasOne("PeopleHub.Data.Entities.Tenant", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_webhook_subscriptions_tenants_tenant_id");
+                });
+
+            modelBuilder.Entity("PeopleHub.Data.Entities.WorkflowDefinition", b =>
+                {
+                    b.HasOne("PeopleHub.Data.Entities.Tenant", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_workflow_definitions_tenants_tenant_id");
+                });
+
+            modelBuilder.Entity("PeopleHub.Data.Entities.WorkflowInstance", b =>
+                {
+                    b.HasOne("PeopleHub.Data.Entities.Tenant", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_workflow_instances_tenants_tenant_id");
+
+                    b.HasOne("PeopleHub.Data.Entities.WorkflowDefinition", null)
+                        .WithMany()
+                        .HasForeignKey("WorkflowDefinitionId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_workflow_instances_workflow_definitions_workflow_definition_id");
+                });
+
+            modelBuilder.Entity("PeopleHub.Data.Entities.WorkflowStep", b =>
+                {
+                    b.HasOne("PeopleHub.Data.Entities.Employee", null)
+                        .WithMany()
+                        .HasForeignKey("ApproverEmployeeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_workflow_steps_employees_approver_employee_id");
+
+                    b.HasOne("PeopleHub.Data.Entities.Tenant", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_workflow_steps_tenants_tenant_id");
+
+                    b.HasOne("PeopleHub.Data.Entities.WorkflowDefinition", null)
+                        .WithMany()
+                        .HasForeignKey("WorkflowDefinitionId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_workflow_steps_workflow_definitions_workflow_definition_id");
+                });
+
+            modelBuilder.Entity("PeopleHub.Data.Entities.WorkflowStepInstance", b =>
+                {
+                    b.HasOne("PeopleHub.Data.Entities.Employee", null)
+                        .WithMany()
+                        .HasForeignKey("ActedById")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_workflow_step_instances_employees_acted_by_id");
+
+                    b.HasOne("PeopleHub.Data.Entities.Tenant", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_workflow_step_instances_tenants_tenant_id");
+
+                    b.HasOne("PeopleHub.Data.Entities.WorkflowInstance", null)
+                        .WithMany()
+                        .HasForeignKey("WorkflowInstanceId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_workflow_step_instances_workflow_instances_workflow_instance_id");
+
+                    b.HasOne("PeopleHub.Data.Entities.WorkflowStep", null)
+                        .WithMany()
+                        .HasForeignKey("WorkflowStepId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_workflow_step_instances_workflow_steps_workflow_step_id");
                 });
 #pragma warning restore 612, 618
         }

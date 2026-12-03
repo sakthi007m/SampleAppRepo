@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using PeopleHub.Api.Auth;
 using PeopleHub.Data;
 using PeopleHub.Data.Entities;
+using PeopleHub.Data.Modules.Identity;
 using PeopleHub.Data.Services;
 using static PeopleHub.Api.Endpoints.EndpointSupport;
 
@@ -42,7 +43,7 @@ public static class AuditLogEndpoints
             .WithSummary("List audit log entries, newest first; filter by entityName, entityId, actorId, action and a from/to time range (paged)")
             .Produces<PagedResponse<AuditLogResponse>>()
             .ProducesProblem(StatusCodes.Status400BadRequest)
-            .RequireAuthorization(PeopleHubPolicies.HrOrAdmin);
+            .RequireAuthorization(PermissionCatalog.AuditView);
 
         return routes;
     }

@@ -1,6 +1,5 @@
 #!/usr/bin/env bash
-# Usage: scripts/restore.sh [--yes] <backup-file>
-# DB_PROVIDER (env or .env): Postgres (default, .dump) | SqlServer (.bak)
+# Usage: scripts/restore.sh [--yes] <backup-file>.bak
 # Overwrites existing data. Asks you to type the database name unless --yes or FORCE=1.
 set -euo pipefail
 
@@ -15,7 +14,7 @@ for arg in "$@"; do
 done
 
 if [ "${#args[@]}" -ne 1 ]; then
-  echo "Usage: $0 [--yes] <backup-file>" >&2
+  echo "Usage: $0 [--yes] <backup-file>.bak" >&2
   exit 2
 fi
 
@@ -26,34 +25,27 @@ read_env_file_value() {
   [ -f .env ] || return 0
   grep -E "^$1=" .env | tail -n 1 | cut -d= -f2- | tr -d '\r' || true
 }
-DB_PROVIDER="${DB_PROVIDER:-$(read_env_file_value DB_PROVIDER)}"
-DB_PROVIDER="${DB_PROVIDER:-Postgres}"
 MSSQL_DB="${MSSQL_DB:-$(read_env_file_value MSSQL_DB)}"
 MSSQL_DB="${MSSQL_DB:-peoplehub}"
-POSTGRES_DB="${POSTGRES_DB:-$(read_env_file_value POSTGRES_DB)}"
-POSTGRES_DB="${POSTGRES_DB:-peoplehub}"
 
-case "$DB_PROVIDER" in
-  Postgres) compose=(docker compose --profile postgres); expected_ext=".dump"; db_name="$POSTGRES_DB" ;;
-  SqlServer) compose=(docker compose --profile sqlserver); expected_ext=".bak"; db_name="$MSSQL_DB" ;;
-  *) echo "Unsupported DB_PROVIDER '$DB_PROVIDER' (expected Postgres or SqlServer)" >&2; exit 2 ;;
-esac
+compose=(docker compose)
+db_name="$MSSQL_DB"
 
 case "$file" in
-  *"$expected_ext") ;;
-  *) echo "Wrong file type for $DB_PROVIDER: expected a $expected_ext file, got $file" >&2; exit 2 ;;
+  *.bak) ;;
+  *) echo "Expected a .bak file, got $file" >&2; exit 2 ;;
 esac
 if [ ! -f "$file" ]; then
   echo "Backup file not found: $file" >&2
   exit 1
 fi
-if [ "$DB_PROVIDER" = "SqlServer" ] && ! [[ "$MSSQL_DB" =~ ^[A-Za-z0-9_]+$ ]]; then
+if ! [[ "$MSSQL_DB" =~ ^[A-Za-z0-9_]+$ ]]; then
   echo "MSSQL_DB must contain only letters, digits and underscores: $MSSQL_DB" >&2
   exit 2
 fi
 
 if [ "$assume_yes" != true ]; then
-  echo "This will OVERWRITE the current $DB_PROVIDER database '$db_name' with $file."
+  echo "This will OVERWRITE the current database '$db_name' with $file."
   read -r -p "Type the database name ($db_name) to continue: " answer
   if [ "$answer" != "$db_name" ]; then
     echo "Restore aborted." >&2
@@ -61,19 +53,13 @@ if [ "$assume_yes" != true ]; then
   fi
 fi
 
-restore_postgres() {
-  # existing objects are dropped (--clean --if-exists)
-  "${compose[@]}" exec -T postgres sh -c \
-    'pg_restore -U "$POSTGRES_USER" -d "$POSTGRES_DB" --clean --if-exists --no-owner' < "$file"
-}
-
 restore_sqlserver() {
   remote="/var/opt/mssql/backup/restore-$$.bak"
   "${compose[@]}" cp "$file" "sqlserver:$remote"
   # Copied files are root-owned; make readable by the mssql user, and always clean up.
   "${compose[@]}" exec -T -u 0 sqlserver chmod 644 "$remote"
   # shellcheck disable=SC2064  # expand $remote now; the function's scope ends before EXIT
-  trap "docker compose --profile sqlserver exec -T -u 0 sqlserver rm -f '$remote' >/dev/null 2>&1 || true" EXIT
+  trap "docker compose exec -T -u 0 sqlserver rm -f '$remote' >/dev/null 2>&1 || true" EXIT
 
   # Password comes from the container's own MSSQL_SA_PASSWORD, never from the command line.
   "${compose[@]}" exec -T sqlserver sh -c '
@@ -108,8 +94,5 @@ EXEC sys.sp_executesql @sql;
 SQL
 }
 
-case "$DB_PROVIDER" in
-  Postgres) restore_postgres ;;
-  SqlServer) restore_sqlserver ;;
-esac
+restore_sqlserver
 echo "Restore completed from $file"

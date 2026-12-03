@@ -14,7 +14,6 @@ public class Expense : AuditableEntity, IVersioned
     public string? RejectionReason { get; set; }
     public DateTimeOffset? ReimbursedAt { get; set; }
     public Guid? ReimbursedById { get; set; }
-    public uint Version { get; set; }
 }
 
 public class Asset : AuditableEntity, IVersioned
@@ -26,7 +25,6 @@ public class Asset : AuditableEntity, IVersioned
     public DateOnly? PurchaseDate { get; set; }
     public decimal PurchaseCost { get; set; }
     public AssetStatus Status { get; set; } = AssetStatus.Available;
-    public uint Version { get; set; }
 }
 
 public class AssetAssignment : AuditableEntity

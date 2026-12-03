@@ -2,29 +2,19 @@
 
 ## PeopleHub 360
 
-ASP.NET Core (.NET 8) API (`src/PeopleHub.Api`) backed by PostgreSQL 16 (default) or SQL Server 2022 (opt-in) via `src/PeopleHub.Data`.
+ASP.NET Core (.NET 8) API (`src/PeopleHub.Api`) backed by SQL Server 2022 via `src/PeopleHub.Data`.
 
 ### Setup
 
-1. `cp .env.example .env` and set a real `POSTGRES_PASSWORD` (`.env` is git-ignored).
+1. `cp .env.example .env` and set a strong `MSSQL_SA_PASSWORD` (`.env` is git-ignored).
 2. `docker compose up --build -d`
 3. Check health: `curl http://localhost:8080/health`. Compose also starts the web app at http://localhost:3000 (`WEB_PORT`); the API and Swagger are at http://localhost:8080. Auth is off by default, so all endpoints are open; do not expose this publicly.
 
 Migrations are **not** applied at startup. For a deliberate one-off run, set `APPLY_MIGRATIONS=true` in `.env`, start the API, then set it back to `false`.
 
-### Database provider
-
-`DB_PROVIDER` selects the provider (`Postgres` by default, or `SqlServer`). It is passed to the API as `Database__Provider` and read by `scripts/backup.sh` / `scripts/restore.sh`. When unset, everything behaves as Postgres.
-
-```bash
-# Postgres (default, unchanged)
-docker compose up --build -d
-
-# SQL Server: set DB_PROVIDER=SqlServer and a strong MSSQL_SA_PASSWORD in .env, then
-docker compose -f docker-compose.yml -f docker-compose.sqlserver.yml up --build -d
-```
-
-The SQL Server override adds a `sqlserver` service (plus a one-shot `sqlserver-init` that fixes volume ownership), points the API at it with `TrustServerCertificate=True` (dev only; use a real certificate in production) and stops the `postgres` service from starting. Keep the `POSTGRES_*` variables in `.env` since the base file still references them. The API image restores all `src/**/*.csproj`, so new projects (e.g. migration assemblies) need no Dockerfile change. SQL Server provider support in the application code is required for the API to run against it.
+`docker compose up --build -d` starts `sqlserver-init` (a one-shot volume-ownership fix),
+`sqlserver`, `api` and `web`. The API connects with `TrustServerCertificate=True` (dev only;
+use a real certificate in production).
 
 ### Swagger / API explorer
 
@@ -38,23 +28,21 @@ To try the timesheet flow: create a department and a designation, create two emp
 
 ```bash
 chmod +x scripts/*.sh        # once
-scripts/backup.sh            # Postgres: backups/peoplehub-<UTC timestamp>.dump
-scripts/restore.sh backups/<file>.dump   # prompts, then drops and recreates objects from the dump
-
-# SQL Server (DB_PROVIDER=SqlServer in .env or the environment)
 scripts/backup.sh            # backups/peoplehub-<UTC timestamp>.bak
 scripts/restore.sh backups/<file>.bak
 ```
 
-- Postgres uses `pg_dump` / `pg_restore` (custom format, `.dump`).
-- SQL Server uses `BACKUP DATABASE ... WITH INIT, COMPRESSION, CHECKSUM` (`.bak`). Restore runs `RESTORE VERIFYONLY`, switches the database to `SINGLE_USER WITH ROLLBACK IMMEDIATE`, restores `WITH REPLACE`, then returns to `MULTI_USER`. The database name comes from `MSSQL_DB` (default `peoplehub`). The SA password is read inside the container and is never put on a command line.
-- `restore.sh` rejects the wrong file extension for the provider and asks for confirmation; skip it with `--yes` or `FORCE=1`.
+- Uses `BACKUP DATABASE ... WITH INIT, COMPRESSION, CHECKSUM` (`.bak`). Restore runs `RESTORE VERIFYONLY`, switches the database to `SINGLE_USER WITH ROLLBACK IMMEDIATE`, restores `WITH REPLACE`, then returns to `MULTI_USER`. The database name comes from `MSSQL_DB` (default `peoplehub`). The SA password is read inside the container and is never put on a command line.
+- `restore.sh` rejects a non-`.bak` file and asks for confirmation; skip it with `--yes` or `FORCE=1`.
 
 Store backups off-host and test restores regularly.
 
-### Production: WAL archiving / PITR
+### Production: transaction log backups / point-in-time recovery
 
-Logical dumps only recover to the dump time. For production, enable continuous WAL archiving (`wal_level=replica`, `archive_mode=on`, `archive_command` to durable object storage) plus periodic base backups (e.g. `pg_basebackup`, or tools such as pgBackRest/WAL-G), enabling point-in-time recovery with `recovery_target_time`. Prefer a managed PostgreSQL service that provides PITR.
+A full `BACKUP DATABASE` only recovers to the backup time. For production, set the database
+to the `FULL` recovery model and schedule `BACKUP LOG` on an interval between full backups,
+enabling point-in-time recovery with `RESTORE LOG ... WITH STOPAT`. Prefer a managed SQL
+Server service that provides point-in-time restore.
 
 ### Authentication & operations
 
@@ -62,10 +50,12 @@ All settings are ASP.NET configuration keys (use `__` in environment variables).
 
 - **Auth** — `Auth:Enabled` (default `false`: everything open, all policies pass). When `true`, every endpoint requires a JWT bearer token except `POST /api/auth/login`, `/health*`, `/` and Swagger. Roles: `Admin`, `HR`, `Manager`, `Employee`; policies: `Authenticated`, `HrOrAdmin`, `ManagerOrAbove`, `AdminOnly`.
 - **Signing key** — `Auth:JwtKey` (>= 32 chars, supplied by env/user-secrets, never committed). In Development a missing key generates an ephemeral one (tokens die on restart); outside Development the app refuses to start without it. Also `Auth:Issuer`, `Auth:Audience`, `Auth:TokenLifetimeMinutes`.
-- **Login (dev-grade)** — there is no credential store, so users are declared in config: `Auth__DevUsers__0__Email`, `__Password`, `__Role`, optional `__EmployeeId`. Passwords come from env/user-secrets only. Replace with a real identity provider for production.
+- **Multi-tenant login** — real `Tenant`/`UserAccount`/`Role` tables (see `docs/database.md`); first create a tenant (`POST /api/tenants`, which also creates its first Admin user), then log in within it:
   ```bash
+  curl -s -X POST localhost:8080/api/tenants -H 'Content-Type: application/json' \
+       -d '{"tenantName":"Acme","tenantSlug":"acme","adminEmail":"admin@acme.test","adminPassword":"<password>"}'
   curl -s -X POST localhost:8080/api/auth/login -H 'Content-Type: application/json' \
-       -d '{"email":"hr@example.com","password":"<password>"}'   # -> {"accessToken": "..."}
+       -d '{"tenantSlug":"acme","email":"admin@acme.test","password":"<password>"}'   # -> {"accessToken": "..."}
   curl -H "Authorization: Bearer <accessToken>" localhost:8080/api/system/info
   ```
   In Swagger click **Authorize** and paste the token. Failures return ProblemDetails (401/403).

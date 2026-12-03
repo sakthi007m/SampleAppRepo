@@ -26,7 +26,7 @@ public sealed class StreamDAuditAndSeedTests : DatabaseTestBase
     private PeopleHubDbContext NewAuditedContext()
     {
         var builder = new DbContextOptionsBuilder<PeopleHubDbContext>();
-        DependencyInjection.ConfigurePeopleHubOptions(builder, Fixture.Provider, Fixture.ConnectionString);
+        DependencyInjection.ConfigurePeopleHubOptions(builder, Fixture.ConnectionString);
         builder.AddInterceptors(new AuditSaveChangesInterceptor(new FixedActor()));
         return new PeopleHubDbContext(builder.Options);
     }

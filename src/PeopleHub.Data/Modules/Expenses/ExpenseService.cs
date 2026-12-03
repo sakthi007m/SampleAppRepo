@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using PeopleHub.Data.Entities;
 using PeopleHub.Data.Modules.Notifications;
+using PeopleHub.Data.Modules.Webhooks;
 using PeopleHub.Data.Providers;
 using PeopleHub.Data.Services;
 
@@ -48,12 +49,15 @@ public sealed class ExpenseService : IExpenseService
 
     private readonly PeopleHubDbContext _db;
     private readonly INotificationPublisher _notifications;
+    private readonly IDomainEventPublisher _domainEvents;
     private readonly ExpenseOptions _options;
 
-    public ExpenseService(PeopleHubDbContext db, INotificationPublisher notifications, IOptions<ExpenseOptions> options)
+    public ExpenseService(
+        PeopleHubDbContext db, INotificationPublisher notifications, IDomainEventPublisher domainEvents, IOptions<ExpenseOptions> options)
     {
         _db = db ?? throw new ArgumentNullException(nameof(db));
         _notifications = notifications ?? throw new ArgumentNullException(nameof(notifications));
+        _domainEvents = domainEvents ?? throw new ArgumentNullException(nameof(domainEvents));
         _options = options?.Value ?? throw new ArgumentNullException(nameof(options));
     }
 
@@ -96,6 +100,7 @@ public sealed class ExpenseService : IExpenseService
         {
             await PublishAsync(recipient, "expense.submitted", "Expense claim awaiting review", expense, null, cancellationToken);
         }
+        await PublishWebhookAsync("expense.submitted", expense, cancellationToken);
         return ToDto(expense);
     }
 
@@ -123,6 +128,7 @@ public sealed class ExpenseService : IExpenseService
     {
         Expense expense = await ReviewAsync(nameof(ApproveAsync), expenseId, approverId, ExpenseStatus.Approved, null, cancellationToken);
         await PublishAsync(expense.EmployeeId, "expense.approved", "Expense claim approved", expense, null, cancellationToken);
+        await PublishWebhookAsync("expense.approved", expense, cancellationToken);
         return ToDto(expense);
     }
 
@@ -139,6 +145,7 @@ public sealed class ExpenseService : IExpenseService
 
         Expense expense = await ReviewAsync(nameof(RejectAsync), expenseId, approverId, ExpenseStatus.Rejected, reason.Trim(), cancellationToken);
         await PublishAsync(expense.EmployeeId, "expense.rejected", "Expense claim rejected", expense, reason.Trim(), cancellationToken);
+        await PublishWebhookAsync("expense.rejected", expense, cancellationToken);
         return ToDto(expense);
     }
 
@@ -174,16 +181,22 @@ public sealed class ExpenseService : IExpenseService
             throw new InvalidExpenseException($"Idempotency key may be at most {MaxIdempotencyKeyLength} characters; got {key.Length}.");
         }
 
+        ExpenseReimbursementResult result;
         try
         {
-            return await ReimburseOnceAsync(expenseId, actorId, key, cancellationToken);
+            result = await ReimburseOnceAsync(expenseId, actorId, key, cancellationToken);
         }
         catch (DbUpdateException ex) when (key is not null && DbErrorClassifier.IsUniqueViolation(ex))
         {
             // A concurrent request with the same key inserted it first; the rolled-back retry now sees the key and replays.
             _db.ChangeTracker.Clear();
-            return await ReimburseOnceAsync(expenseId, actorId, key, cancellationToken);
+            result = await ReimburseOnceAsync(expenseId, actorId, key, cancellationToken);
         }
+        if (!result.Replayed)
+        {
+            await PublishWebhookAsync("expense.reimbursed", result.Expense, cancellationToken);
+        }
+        return result;
     }
 
     private Task<ExpenseReimbursementResult> ReimburseOnceAsync(Guid expenseId, Guid actorId, string? key, CancellationToken cancellationToken)
@@ -392,6 +405,16 @@ public sealed class ExpenseService : IExpenseService
         };
         return _notifications.PublishAsync(new NotificationRequest(recipientId, type, title, message, payload), ct);
     }
+
+    private Task PublishWebhookAsync(string eventType, Expense expense, CancellationToken ct) => _domainEvents.PublishAsync(
+        eventType,
+        new { expenseId = expense.Id, employeeId = expense.EmployeeId, category = expense.Category, amount = expense.Amount, status = expense.Status.ToString() },
+        ct);
+
+    private Task PublishWebhookAsync(string eventType, ExpenseDto expense, CancellationToken ct) => _domainEvents.PublishAsync(
+        eventType,
+        new { expenseId = expense.Id, employeeId = expense.EmployeeId, category = expense.Category, amount = expense.Amount, status = expense.Status.ToString() },
+        ct);
 
     private static ExpenseDto ToDto(Expense e)
     {

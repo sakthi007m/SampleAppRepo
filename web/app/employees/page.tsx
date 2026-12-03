@@ -8,7 +8,6 @@ import { DataTable, type Column } from "@/components/data-table";
 import { useToast } from "@/components/toast";
 import { Button, Card, Field, PageHeader, Spinner, StatusBadge, inputClass } from "@/components/ui";
 import { api, type Employee } from "@/lib/api";
-import { isHrOrAdmin } from "@/lib/auth";
 import { fullName, useDebounced, usePaged, useQuery } from "@/lib/hooks";
 
 type FormErrors = Partial<Record<"code" | "firstName" | "lastName" | "email" | "hireDate" | "departmentId" | "designationId", string>>;
@@ -116,7 +115,7 @@ function CreateEmployeeCard({ onCreated }: { onCreated: () => void }) {
 }
 
 function EmployeesView() {
-  const { role } = useAuth();
+  const { can } = useAuth();
   const initialSearch = useSearchParams().get("search") ?? "";
   const departments = useQuery(api.listDepartments);
   const designations = useQuery(api.listDesignations);
@@ -158,7 +157,7 @@ function EmployeesView() {
     <>
       <PageHeader title="Employees" />
       <div className="grid gap-6 xl:grid-cols-3">
-        <Card title="All employees" className={isHrOrAdmin(role) ? "xl:col-span-2" : "xl:col-span-3"}>
+        <Card title="All employees" className={can("employees.write") ? "xl:col-span-2" : "xl:col-span-3"}>
           <div className="mb-4 grid gap-3 sm:grid-cols-3">
             <Field label="Search" htmlFor="emp-search">
               <input id="emp-search" type="search" placeholder="Code, name or email" className={inputClass} value={search} onChange={(e) => setSearch(e.target.value)} />
@@ -194,7 +193,7 @@ function EmployeesView() {
             paging={list.paging}
           />
         </Card>
-        {isHrOrAdmin(role) && <CreateEmployeeCard onCreated={list.reload} />}
+        {can("employees.write") && <CreateEmployeeCard onCreated={list.reload} />}
       </div>
     </>
   );

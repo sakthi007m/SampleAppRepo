@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using PeopleHub.Api.Auth;
 using PeopleHub.Data;
 using PeopleHub.Data.Entities;
+using PeopleHub.Data.Modules.Identity;
 using PeopleHub.Data.Services;
 using static PeopleHub.Api.Endpoints.EndpointSupport;
 
@@ -34,7 +35,7 @@ public static partial class ReferenceDataEndpoints
             .ProducesProblem(StatusCodes.Status400BadRequest)
             .ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status409Conflict)
-            .RequireAuthorization(PeopleHubPolicies.HrOrAdmin);
+            .RequireAuthorization(PermissionCatalog.ProjectsManage);
 
         group.MapGet("/", async (ProjectStatus? status, int? page, int? pageSize, PeopleHubDbContext db, CancellationToken ct) =>
             {
@@ -93,7 +94,7 @@ public static partial class ReferenceDataEndpoints
             .ProducesProblem(StatusCodes.Status400BadRequest)
             .ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status409Conflict)
-            .RequireAuthorization(PeopleHubPolicies.HrOrAdmin);
+            .RequireAuthorization(PermissionCatalog.ProjectsManage);
 
         group.MapPost("/{id:guid}/assignments", async (Guid id, CreateProjectAssignmentRequest request, PeopleHubDbContext db, CancellationToken ct) =>
             {
@@ -122,7 +123,7 @@ public static partial class ReferenceDataEndpoints
             .ProducesProblem(StatusCodes.Status400BadRequest)
             .ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status409Conflict)
-            .RequireAuthorization(PeopleHubPolicies.HrOrAdmin);
+            .RequireAuthorization(PermissionCatalog.ProjectsManage);
 
         group.MapGet("/{id:guid}/assignments", async (Guid id, int? page, int? pageSize, PeopleHubDbContext db, CancellationToken ct) =>
             {
@@ -151,6 +152,6 @@ public static partial class ReferenceDataEndpoints
             .WithSummary("Remove an employee's assignment from a project")
             .Produces(StatusCodes.Status204NoContent)
             .ProducesProblem(StatusCodes.Status404NotFound)
-            .RequireAuthorization(PeopleHubPolicies.HrOrAdmin);
+            .RequireAuthorization(PermissionCatalog.ProjectsManage);
     }
 }

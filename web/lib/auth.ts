@@ -1,11 +1,17 @@
-export type Role = "Admin" | "HR" | "Manager" | "Employee";
+/** Display-only; roles are now dynamic (tenant admins can create custom ones), so this is no longer
+ * a closed set. Access control is driven by `permissions`, not this string. */
+export type Role = string;
 
 export interface Session {
   token: string;
   expiresAt: string;
   role: Role;
+  roleId: string;
   email: string;
   employeeId: string | null;
+  tenantId: string;
+  /** Permission codes granted to this session's role, resolved server-side via GET /api/me. */
+  permissions: string[];
 }
 
 const STORAGE_KEY = "peoplehub.session";
@@ -52,12 +58,10 @@ export function readTokenClaim(token: string, claim: string): string | null {
   }
 }
 
-export function isHrOrAdmin(role: Role): boolean {
-  return role === "Admin" || role === "HR";
-}
-
-export function isManagerOrAbove(role: Role): boolean {
-  return role === "Admin" || role === "HR" || role === "Manager";
+/** Does the session carry this permission code (e.g. "payroll.manage")? Null session (auth probe
+ * still running, or signed out) never has permission - callers should gate on `ready` separately. */
+export function hasPermission(session: Session | null, code: string): boolean {
+  return session?.permissions.includes(code) ?? false;
 }
 
 const ACTOR_KEY = "peoplehub.actor";

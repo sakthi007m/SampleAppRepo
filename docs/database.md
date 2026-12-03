@@ -47,9 +47,9 @@ now throw `EmployeeNotActiveException` for inactive owners. Employee `Email` is 
 upper-case (normalized in `SaveChanges`); look-ups by email/code should normalize the same way.
 
 Source of truth: `src/PeopleHub.Data/Entities/` and `src/PeopleHub.Data/Configurations/`.
-The PostgreSQL migration is
-`src/PeopleHub.Data.Migrations.Postgres/20261202083953_InitialCreate.cs`. It creates 26 tables; `ModulesSchemaExtension` (both providers) adds 12 more.
-The SQL Server migration is in `src/PeopleHub.Data.Migrations.SqlServer/Migrations/`.
+SQL Server is the only supported provider; its migrations are in
+`src/PeopleHub.Data.Migrations.SqlServer/Migrations/`. `InitialCreate` creates 26 tables;
+`ModulesSchemaExtension` adds 12 more.
 
 Column names below are the snake_case names in the database.
 
@@ -62,10 +62,9 @@ Column names below are the snake_case names in the database.
   `SELECT id, timesheet_id, work_date FROM timesheet_entries WHERE hours <= 0;`
   A database that already passed that migration needs nothing.
 - **`TimesheetUniquenessAndCaseParity`** (new, safe on existing data). It adds `timesheets.first_submitted_at`
-  (back-filled from `submitted_at`) and two partial unique indexes on `timesheet_entries`:
+  (back-filled from `submitted_at`) and two filtered unique indexes on `timesheet_entries`:
   `ux_timesheet_entries_no_task` on `(timesheet_id, project_id, work_date) WHERE task_id IS NULL` and
-  `ux_timesheet_entries_task` on `(timesheet_id, project_id, task_id, work_date) WHERE task_id IS NOT NULL`
-  (partial indexes instead of `NULLS NOT DISTINCT`, so PostgreSQL before 15 and SQL Server behave the same).
+  `ux_timesheet_entries_task` on `(timesheet_id, project_id, task_id, work_date) WHERE task_id IS NOT NULL`.
   Before creating them it merges duplicate entries into the oldest one (hours summed, capped at 24) and copies
   the removed rows to `timesheet_entries_dedupe_archive`, a plain table outside the EF model that can be
   dropped once reviewed. It also lower-cases `employees.email` and upper-cases `employees.code`, skipping any
@@ -77,11 +76,11 @@ Column names below are the snake_case names in the database.
   `ApplicationStatus` gains `Withdrawn`; existing stored values stay valid. New enums stored the same way:
   `TaskPriority` (`Low`, `Medium`, `High`, `Critical`), `AttendanceCorrectionStatus` (`Pending`, `Approved`,
   `Rejected`), `OfferStatus` (`Draft`, `Extended`, `Accepted`, `Declined`, `Expired`, `Withdrawn`),
-  `OnboardingTaskStatus` (`Pending`, `Completed`, `Skipped`). On SQL Server it adds a `row_version` column to
-  `tasks`, `performance_reviews`, `goals` and `review_cycles`; PostgreSQL uses `xmin`. It drops
+  `OnboardingTaskStatus` (`Pending`, `Completed`, `Skipped`). It adds a `row_version` column to
+  `tasks`, `performance_reviews`, `goals` and `review_cycles`. It drops
   `ix_tasks_assignee_id` and `ix_tasks_project_id`, replaced by composite indexes.
 - Employee `email` (lower-case) and `code` (upper-case) are normalized on every save, so uniqueness is
-  case-insensitive on both providers.
+  case-insensitive.
 
 ## Rules that apply to every table
 
@@ -95,6 +94,28 @@ Column names below are the snake_case names in the database.
   children fails with SQLSTATE `23503`.
 - EF Core also adds a plain index on each foreign key column by convention. Those
   are not listed below.
+- **`tenant_id`** on every table except `tenants` and `permissions` (see "Multi-tenancy"
+  below) — a required FK to `tenants`, with a plain index, added centrally by
+  `ConfigurationExtensions.ConfigureBase` so no per-entity configuration repeats it.
+
+## Multi-tenancy
+
+Every business table carries `tenant_id`, enforced at the EF Core model level by a global
+query filter (`PeopleHubDbContext.ApplyTenantQueryFilters`) applied to every entity deriving
+from the `Entity` base class — not a per-service `WHERE` clause. The filter compares against
+the ambient tenant (JWT `tenant_id` claim once authenticated, or the `X-Tenant-Id` header
+before authentication); when none is resolved (no request, local tooling, most existing
+tests), it falls back to a fixed `Guid.Empty` "no tenant" bucket rather than disabling the
+filter — fails closed, not open. New rows are stamped with the ambient tenant automatically
+on insert unless the caller already set `TenantId` (tenant bootstrap does, since it runs
+before any tenant context exists).
+
+A unique index that was global before multi-tenancy (department name, designation title,
+employee code/email, leave type name, review cycle name, holiday date, project code, asset
+tag, candidate email, the payroll-run active-period index) now leads with `tenant_id`, so two
+tenants can use the same value. Unique indexes built from another tenant-scoped table's GUID
+FK (e.g. `(employee_id, leave_type_id, year)`) did not need this — a GUID is already globally
+unique, so no column-level collision was possible across tenants.
 
 ## Tables
 
@@ -104,16 +125,16 @@ Column names below are the snake_case names in the database.
 ### Organization and people
 
 **departments**: `name` varchar(150), `description` varchar(1000) null.
-- UQ `name`
+- UQ (`tenant_id`, `name`)
 
 **designations**: `title` varchar(150), `level` int.
-- UQ `title`
+- UQ (`tenant_id`, `title`)
 - CK `ck_designations_level_nonnegative`: `level >= 0`
 
 **employees**: `code` varchar(30), `first_name` / `last_name` varchar(100), `email` varchar(320),
 `phone` varchar(30) null, `date_of_birth` null, `hire_date`, `termination_date` null, `status` (versioned).
 - FK `department_id` → departments, `designation_id` → designations, `manager_id` → employees (null, self-reference)
-- UQ `email`, UQ `code`; IX `status`
+- UQ (`tenant_id`, `email`), UQ (`tenant_id`, `code`); IX `status`
 - CK `ck_employees_termination_after_hire`: `termination_date IS NULL OR termination_date >= hire_date`
 
 **attendance**: `employee_id`, `date`, `check_in` null, `check_out` null (both timestamptz), `status`.
@@ -124,7 +145,7 @@ Column names below are the snake_case names in the database.
 ### Leave
 
 **leave_types**: `name` varchar(100), `default_days_per_year` numeric(6,2), `is_paid` bool.
-- UQ `name`
+- UQ (`tenant_id`, `name`)
 - CK `ck_leave_types_default_days_nonnegative`: `default_days_per_year >= 0`
 
 **leave_balances** (versioned): `employee_id`, `leave_type_id`, `year` int, `balance` numeric(6,2), `used` numeric(6,2).
@@ -144,7 +165,7 @@ Column names below are the snake_case names in the database.
 **projects**: `code` varchar(30), `name` varchar(200), `description` varchar(2000) null, `start_date`,
 `end_date` null, `budget` numeric(18,2), `status`, `manager_id`.
 - FK `manager_id` → employees (required)
-- UQ `code`; IX `status`
+- UQ (`tenant_id`, `code`); IX `status`
 - CK `ck_projects_dates`: `end_date IS NULL OR end_date >= start_date`; CK `ck_projects_budget_nonnegative`: `budget >= 0`
 
 **project_assignments**: `project_id`, `employee_id`, `role` varchar(100) null,
@@ -193,8 +214,9 @@ Column names below are the snake_case names in the database.
 
 **payroll_runs** (versioned): `period_start`, `period_end`, `status`, `total_gross`, `total_net` (numeric(18,2)), `processed_at` null.
 - IX `status`
-- **Partial unique index** `ux_payroll_runs_period_active` on (`period_start`, `period_end`) `WHERE "status" <> 'Cancelled'`.
-  Only one non-cancelled run per period. A cancelled run does not block a new one.
+- **Filtered unique index** `ux_payroll_runs_period_active` on (`tenant_id`, `period_start`, `period_end`)
+  `WHERE [status] <> 'Cancelled'`. Only one non-cancelled run per period per tenant. A cancelled run
+  does not block a new one.
 - CK `ck_payroll_runs_period`: `period_end >= period_start`; CK `ck_payroll_runs_totals`: `total_gross >= 0 AND total_net >= 0`
 
 **payslips** (versioned): `payroll_run_id`, `employee_id`, `gross`, `deductions`, `tax`, `net` (all numeric(18,2)), `status`.
@@ -217,11 +239,11 @@ Added by `ModulesSchemaExtension` to **performance_reviews** (now versioned): `c
 `self_assessment` varchar(2000) null, `self_assessed_at` null, `manager_feedback` varchar(2000) null,
 `finalized_at` null, `acknowledged_at` null.
 - FK `cycle_id` → review_cycles; partial UQ `ux_performance_reviews_employee_cycle` on (`employee_id`, `cycle_id`)
-  `WHERE "cycle_id" IS NOT NULL`
+  `WHERE [cycle_id] IS NOT NULL`
 
 **review_cycles** (versioned): `name` varchar(100), `period_start`, `period_end`, `self_assessment_due_on`,
 `manager_review_due_on`.
-- UQ `name`
+- UQ (`tenant_id`, `name`)
 - CK `ck_review_cycles_dates`: `period_end >= period_start`, `self_assessment_due_on >= period_start` and
   `manager_review_due_on >= self_assessment_due_on`
 
@@ -240,7 +262,7 @@ Added by `ModulesSchemaExtension` to **performance_reviews** (now versioned): `c
 - CK `ck_job_openings_dates`: `closed_on IS NULL OR closed_on >= opened_on`; CK `ck_job_openings_positions`: `positions > 0`
 
 **candidates**: `first_name` / `last_name` varchar(100), `email` varchar(320), `phone` varchar(30) null, `resume_url` varchar(2000) null.
-- UQ `email`
+- UQ (`tenant_id`, `email`)
 
 **job_applications**: `job_opening_id`, `candidate_id`, `applied_at`, `status`, `employee_id` null (set when hired and converted).
 - FK `job_opening_id` → job_openings, `candidate_id` → candidates, `employee_id` → employees; IX `employee_id`
@@ -288,13 +310,13 @@ Added by `ModulesSchemaExtension` to **performance_reviews** (now versioned): `c
 
 **assets**: `tag` varchar(50), `name` varchar(200), `category` varchar(100) null, `serial_number` varchar(100) null,
 `purchase_date` null, `purchase_cost` numeric(18,2), `status` (versioned).
-- UQ `tag`; IX `status`
+- UQ (`tenant_id`, `tag`); IX `status`
 - CK `ck_assets_cost_nonnegative`: `purchase_cost >= 0`
 
 **asset_assignments**: `asset_id`, `employee_id`, `assigned_at`, `returned_at` null, `notes` varchar(1000) null.
 - FK `asset_id` → assets, `employee_id` → employees
 - IX (`employee_id`, `assigned_at`); IX `asset_id`
-- **Partial unique index** `ux_asset_assignments_asset_open` on `asset_id` `WHERE "returned_at" IS NULL`.
+- **Filtered unique index** `ux_asset_assignments_asset_open` on `asset_id` `WHERE [returned_at] IS NULL`.
   An asset can have at most one open (not returned) assignment.
 - CK `ck_asset_assignments_dates`: `returned_at IS NULL OR returned_at >= assigned_at`
 
@@ -308,12 +330,12 @@ Added by `ModulesSchemaExtension` to **performance_reviews** (now versioned): `c
 - CK `ck_attendance_corrections_times`: a requested check-in or check-out is present
 
 **holidays**: `date`, `name` varchar(200), `location` varchar(100) null (null = everyone).
-- UQ `date`
+- UQ (`tenant_id`, `date`)
 
 ### System
 
 **notifications**: `recipient_id`, `type` varchar(100), `title` varchar(250), `message` varchar(2000) null,
-`is_read` bool, `read_at` null, `payload` jsonb null.
+`is_read` bool, `read_at` null, `payload` nvarchar(max) null (JSON document).
 - FK `recipient_id` → employees
 - IX (`recipient_id`, `is_read`); IX (`recipient_id`, `created_at`)
 
@@ -322,29 +344,212 @@ Added by `ModulesSchemaExtension` to **performance_reviews** (now versioned): `c
 - FK `employee_id` → employees; UQ (`employee_id`, `type`)
 
 **audit_logs**: `actor_id` uuid null, `entity_name` varchar(100), `entity_id` varchar(100), `action` varchar(50),
-`old_values` jsonb null, `new_values` jsonb null. No `updated_at`.
+`old_values` nvarchar(max) null, `new_values` nvarchar(max) null (JSON documents). No `updated_at`.
 - IX `created_at`; IX (`entity_name`, `entity_id`)
 - `actor_id` is **not** a foreign key, on purpose: log rows must survive any change to employee data.
-- Nothing in the code writes to this table yet.
+- Written on every `SaveChanges` by `AuditSaveChangesInterceptor` (one row per insert/update/delete); read back via `GET /api/audit-logs`.
+
+### Identity and tenancy (`Modules/Identity`)
+
+**tenants** (not tenant-scoped — the root every other table's `tenant_id` points at): `name` varchar(200),
+`slug` varchar(100), `is_active` bool.
+- UQ `slug`
+
+**permissions** (not tenant-scoped — one global catalog shared by every tenant): `code` varchar(100),
+`description` varchar(500) null.
+- UQ `code`
+
+**roles**: `name` varchar(100). Every tenant gets its own four rows (`Admin`, `HR`, `Manager`,
+`Employee`), seeded when the tenant is created.
+- UQ (`tenant_id`, `name`)
+
+**role_permissions**: `role_id`, `permission_id`.
+- FK `role_id` → roles, `permission_id` → permissions
+- UQ (`role_id`, `permission_id`)
+
+**user_accounts**: `email` varchar(320), `password_hash` varchar(200), `role_id`, `employee_id` null
+(optional self-service link), `is_active` bool.
+- FK `role_id` → roles, `employee_id` → employees
+- UQ (`tenant_id`, `email`)
+- Replaces the old config-only `Auth:DevUsers` store. `password_hash` is written by
+  `Microsoft.AspNetCore.Identity.PasswordHasher<UserAccount>`, never a plaintext password.
+
+Policies (`PeopleHubPolicies`) still check the JWT role claim, not `role_permissions` — the
+permission catalog is seeded and ready, but wiring the policies to it is future work, not done
+in this pass.
+
+### Configurability (not yet wired into existing flows)
+
+These tables back new, additive capabilities. None of them change the behavior of the existing
+Leave/Expense/Attendance services — a tenant can define a workflow, custom field or leave policy
+today, but nothing reads it automatically yet (see `docs/roadmap-and-risks.md`).
+
+**leave_policies**: `leave_type_id`, `designation_id` null (null = the leave type's default
+policy), `accrual_days_per_year`, `max_carry_forward_days`, `max_balance_days` (all numeric(6,2)).
+- FK `leave_type_id` → leave_types, `designation_id` → designations
+- IX (`leave_type_id`, `designation_id`), not unique — `LeavePolicyService` checks for a duplicate
+  pair itself (409) rather than relying on a nullable-column unique index.
+- CK: all three amounts `>= 0`
+
+**shift_patterns**: `name` varchar(100), `start_time`, `end_time` (both `time`), `grace_minutes` int.
+- UQ (`tenant_id`, `name`)
+- CK `ck_shift_patterns_grace_nonnegative`: `grace_minutes >= 0`
+
+**employee_shift_assignments**: `employee_id`, `shift_pattern_id`, `effective_from`,
+`effective_to` null (open-ended).
+- FK `employee_id` → employees, `shift_pattern_id` → shift_patterns
+- IX (`employee_id`, `effective_from`)
+- CK `ck_employee_shift_assignments_dates`: `effective_to IS NULL OR effective_to >= effective_from`
+
+**custom_field_definitions**: `entity_type` (`Employee`/`Project`/`Asset`), `name` varchar(100),
+`data_type` (`Text`/`Number`/`Date`/`Boolean`), `is_required` bool.
+- UQ (`tenant_id`, `entity_type`, `name`)
+
+**custom_field_values**: `field_id`, `entity_id` (the Employee/Project/Asset row), `value`
+varchar(2000) null, stored as text and parsed per the field's `data_type`.
+- FK `field_id` → custom_field_definitions
+- UQ (`field_id`, `entity_id`)
+- `entity_id` is **not** a foreign key, on purpose: one generic value table serves three different
+  parent tables depending on the field's `entity_type`.
+
+**workflow_definitions**: `module_type` (`Leave`/`Expense`/`Payroll`/`Recruitment`), `name`
+varchar(100), `is_active` bool. At most one active definition per (tenant, module_type) —
+`IWorkflowEngine.DefineAsync` deactivates the previous one.
+- IX (`tenant_id`, `module_type`, `is_active`)
+
+**workflow_steps**: `workflow_definition_id`, `step_order` int, `approver_type`
+(`Role`/`SpecificEmployee`), `approver_role_name` varchar(100) null, `approver_employee_id` null,
+`min_amount` numeric(18,2) null (the step only applies when the request amount meets or exceeds it).
+- FK `workflow_definition_id` → workflow_definitions, `approver_employee_id` → employees
+- UQ (`workflow_definition_id`, `step_order`)
+- CK `ck_workflow_steps_order_positive`: `step_order > 0`
+
+**workflow_instances**: `workflow_definition_id`, `module_type`, `subject_id` (the LeaveRequest/
+Expense/etc. id — no FK, since one engine serves every module), `status`
+(`Pending`/`Approved`/`Rejected`), `current_step_order` int.
+- FK `workflow_definition_id` → workflow_definitions
+- IX (`module_type`, `subject_id`)
+
+**workflow_step_instances**: `workflow_instance_id`, `workflow_step_id`, `step_order` int,
+`status` (`Pending`/`Approved`/`Rejected`/`Skipped`), `acted_by_id` null, `acted_at` null.
+- FK `workflow_instance_id` → workflow_instances, `workflow_step_id` → workflow_steps,
+  `acted_by_id` → employees
+- UQ (`workflow_instance_id`, `step_order`)
+
+### Reporting (`Modules/Reporting`)
+
+**report_definitions**: `name` varchar(150), `source_module` (`Employees`/`Attendance`/`Leave`/
+`Expenses`/`Payroll`/`Performance`), `selected_fields_json` nvarchar(max) (JSON array of field
+names from `ReportFieldCatalog`), `filter_json` nvarchar(max) null (JSON array of
+`{"field":...,"value":...}` equality filters, AND'ed).
+- UQ (`tenant_id`, `name`)
+- `ReportingService.ExportAsync` reads the saved definition, queries the source entity directly
+  (no dynamic SQL — fields and filters are validated against a fixed per-module allow-list), and
+  streams the result as CSV or an Excel workbook (`ClosedXML`). Scheduled/emailed reports and a
+  pre-aggregated analytics warehouse are out of scope — see `docs/roadmap-and-risks.md`.
+
+### Benefits (`Modules/Benefits`)
+
+**benefit_plans**: `name` varchar(150), `plan_type` (`Health`/`Dental`/`Vision`/`Life`/
+`Retirement`/`Other`), `description` varchar(1000) null, `employer_cost_per_month`,
+`employee_cost_per_month` (both numeric(18,2)), `is_active` bool.
+- UQ (`tenant_id`, `name`)
+- CK: both costs `>= 0`
+
+**dependents**: `employee_id`, `first_name`/`last_name` varchar(100), `relationship` varchar(50),
+`date_of_birth` null.
+- FK `employee_id` → employees
+
+**benefit_enrollments**: `employee_id`, `benefit_plan_id`, `dependent_id` null (null = employee-only
+coverage), `effective_from`, `effective_to` null, `status` (`Active`/`Waived`/`Terminated`).
+- FK `employee_id` → employees, `benefit_plan_id` → benefit_plans, `dependent_id` → dependents
+- CK `ck_benefit_enrollments_dates`: `effective_to IS NULL OR effective_to >= effective_from`
+
+### Helpdesk (`Modules/Helpdesk`)
+
+**helpdesk_cases**: `requester_id`, `assignee_id` null, `subject` varchar(250), `description`
+varchar(4000) null, `category` varchar(100), `priority` (`Low`/`Medium`/`High`/`Urgent`), `status`
+(`Open`/`InProgress`/`Resolved`/`Closed`), `resolved_at` null.
+- FK `requester_id` → employees, `assignee_id` → employees
+
+**helpdesk_case_comments**: `case_id`, `author_id`, `body` varchar(4000).
+- FK `case_id` → helpdesk_cases, `author_id` → employees
+
+### Surveys (`Modules/Surveys`)
+
+**surveys**: `title` varchar(200), `description` varchar(2000) null, `status`
+(`Draft`/`Open`/`Closed`), `opens_on` null, `closes_on` null.
+- CK `ck_surveys_dates`: `closes_on IS NULL OR opens_on IS NULL OR closes_on >= opens_on`
+
+**survey_questions**: `survey_id`, `question_order` int, `text` varchar(500), `question_type`
+(`Rating`/`Text`/`Enps`).
+- UQ (`survey_id`, `question_order`); FK `survey_id` → surveys
+- CK `ck_survey_questions_order_positive`: `question_order > 0`
+
+**survey_responses**: `survey_id`, `employee_id`, `submitted_at`. One per (survey, employee) —
+`ISurveyService.SubmitResponseAsync` refuses a second response (409).
+- UQ (`survey_id`, `employee_id`); FK `survey_id` → surveys, `employee_id` → employees
+
+**survey_answers**: `response_id`, `question_id`, `text_value` varchar(2000) null, `rating_value`
+int null (0-10; used for both `Rating` and `Enps` questions).
+- UQ (`response_id`, `question_id`); FK `response_id` → survey_responses, `question_id` → survey_questions
+- CK `ck_survey_answers_rating_range`: `rating_value IS NULL OR (rating_value >= 0 AND rating_value <= 10)`
+- `ISurveyService.GetEnpsAsync` computes eNPS from a survey's `Enps`-type question(s): `(promoters -
+  detractors) / total * 100`, where a rating of 9-10 is a promoter and 0-6 a detractor.
+
+### Offboarding (core domain, `Services/` + `Modules/Offboarding`)
+
+Mirrors the existing `onboarding_checklists`/`onboarding_tasks` (themselves auto-created when an
+`Offer` is accepted). `offboarding_checklists`/`offboarding_tasks` are auto-created in the same
+unit of work as `POST /api/employees/{id}/terminate` setting `employees.termination_date` — see
+`ReferenceDataEndpoints.Employees.cs` and `OffboardingService.BuildDefaultChecklist`.
+
+**offboarding_checklists**: `employee_id`, `title` varchar(200).
+- FK `employee_id` → employees
+
+**offboarding_tasks**: `checklist_id`, `title` varchar(250), `description` varchar(2000) null,
+`assignee_id` null, `due_date` null, `status` (reuses `OnboardingTaskStatus`:
+`Pending`/`Completed`/`Skipped`), `completed_at` null.
+- FK `checklist_id` → offboarding_checklists, `assignee_id` → employees
+
+### Webhooks (`Modules/Webhooks`)
+
+**webhook_subscriptions**: `event_type` varchar(100) (an exact event name like `expense.approved`,
+or `*` for every event), `url` varchar(2000), `secret` varchar(200) (server-generated, 32 random
+bytes hex-encoded; returned in full only once, at creation — every other read masks it to
+`****<last 4 chars>`), `is_enabled` bool.
+- IX (`tenant_id`, `event_type`)
+
+**webhook_delivery_logs**: `subscription_id`, `event_type` varchar(100), `success` bool,
+`status_code` int null, `error` varchar(2000) null, `attempted_at`.
+- FK `subscription_id` → webhook_subscriptions
+- One attempt per event, not retried — a persisted outbox with retry is future hardening, not
+  built here (see `docs/roadmap-and-risks.md`). Delivery runs in `PeopleHub.Api`'s
+  `WebhookDeliveryBackgroundService`, fed by an in-memory, in-process channel
+  (`IDomainEventPublisher.PublishAsync` → `WebhookChannel`) — queued events are lost on process
+  restart.
+- Every delivery is HMAC-SHA256-signed (`X-PeopleHub-Signature` header, hex-encoded, keyed by the
+  subscription's `secret`) so a receiver can verify the payload actually came from PeopleHub.
+- Today only `ExpenseService` raises domain events (`expense.submitted`/`approved`/`rejected`/
+  `reimbursed`) — the same four points `INotificationPublisher` already instruments. No other
+  module publishes yet; adding one is a call-site change (see `IDomainEventPublisher`), not new
+  infrastructure.
 
 ## Concurrency tokens
 
 Twelve tables are optimistic-concurrency protected: `leave_balances`, `payroll_runs`,
 `payslips`, `expenses`, `timesheets`, `employees`, `assets`, `leave_requests`, plus (from
-`ModulesSchemaExtension`) `tasks`, `performance_reviews`, `goals`, `review_cycles`. They implement `IVersioned`.
+`ModulesSchemaExtension`) `tasks`, `performance_reviews`, `goals`, `review_cycles`. They implement
+the `IVersioned` marker interface.
 
-- **PostgreSQL:** the `Version` property maps to the system column `xmin`. There is
-  no extra column to maintain. EF adds `WHERE xmin = @original` to updates and
-  throws `DbUpdateConcurrencyException` when no row matches.
-- **SQL Server (in progress):** `Version` is ignored and a shadow `row_version`
-  column (`rowversion`) is used instead. `VersionTokenExtensions` hides the
-  difference for code that needs to read or set the token.
+A shadow `row_version` column (SQL Server `rowversion`) is added to each one by
+`PeopleHubDbContext.ApplySqlServerMapping`, never a CLR property on the entity. EF adds
+`WHERE row_version = @original` to updates and throws `DbUpdateConcurrencyException` when no row
+matches. `VersionTokenExtensions` reads/writes the token via the shadow property so calling code
+never references the column name directly.
 
-The migration file lists `xmin` as a column of type `xid`, but the SQL generated by
-`dotnet ef migrations script` contains no `xmin` column. PostgreSQL provides it on
-every table already. On SQL Server the `TierOneConcurrencyAndCancellation` migration adds
-`row_version` to `employees`, `assets` and `leave_requests`; the Postgres one adds only the
-`cancelled_*` columns and FK (no DDL is needed for `xmin`).
+The `TierOneConcurrencyAndCancellation` migration adds `row_version` to `employees`, `assets` and
+`leave_requests`, plus the `cancelled_*` columns and FK on `leave_requests`.
 
 The plain index on `payroll_runs` (`period_start`, `period_end`) was redundant with the partial unique
 index `ux_payroll_runs_period_active`; its configuration was removed. EF never emitted it in

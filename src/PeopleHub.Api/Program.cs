@@ -1,12 +1,12 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using PeopleHub.Data;
-using PeopleHub.Data.Providers;
 using System.Text.Json.Serialization;
 using PeopleHub.Api;
 using PeopleHub.Api.Auth;
 using PeopleHub.Api.Endpoints;
 using PeopleHub.Api.Infrastructure;
+using PeopleHub.Api.Middleware;
 using Serilog;
 
 Log.Logger = new LoggerConfiguration()
@@ -33,20 +33,7 @@ try
             "Set the ConnectionStrings__PeopleHub environment variable.");
     }
 
-    // Database:Provider (env Database__Provider): Postgres (default) or SqlServer, case-insensitive.
-    var providerSetting = builder.Configuration["Database:Provider"];
-    var databaseOptions = new PeopleHubDatabaseOptions
-    {
-        Provider = providerSetting,
-        ConnectionString = connectionString,
-    };
-    var provider = databaseOptions.ResolveProvider(); // throws on unknown values (fail fast)
-    if (string.IsNullOrWhiteSpace(providerSetting))
-    {
-        Log.Warning("Database:Provider is not set; defaulting to {Provider}", provider);
-    }
-
-    builder.Services.AddPeopleHubData(provider, connectionString);
+    builder.Services.AddPeopleHubData(connectionString);
 
     builder.Services.ConfigureHttpJsonOptions(options =>
         options.SerializerOptions.Converters.Add(new JsonStringEnumConverter()));
@@ -62,7 +49,7 @@ try
     builder.Services.AddPeopleHubInfrastructure(builder.Configuration);
     if (authOptions.Enabled)
     {
-        Log.Information("Authentication is ENABLED ({DevUsers} dev user(s) configured)", authOptions.DevUsers.Count);
+        Log.Information("Authentication is ENABLED");
     }
     else
     {
@@ -70,14 +57,7 @@ try
     }
 
     var healthChecks = builder.Services.AddHealthChecks();
-    if (provider == DatabaseProvider.SqlServer)
-    {
-        healthChecks.AddSqlServer(connectionString, name: "sqlserver", tags: new[] { "ready" });
-    }
-    else
-    {
-        healthChecks.AddNpgSql(connectionString, name: "postgres", tags: new[] { "ready" });
-    }
+    healthChecks.AddSqlServer(connectionString, name: "sqlserver", tags: new[] { "ready" });
     healthChecks.AddDbContextCheck<PeopleHubDbContext>(name: "efcore", tags: new[] { "ready" });
 
     var app = builder.Build();
@@ -111,12 +91,13 @@ try
     app.UseSwagger();
     app.UseSwaggerUI(options => options.SwaggerEndpoint("/swagger/v1/swagger.json", "PeopleHub API v1"));
     app.UseAuthentication();
+    app.UseMiddleware<TenantResolutionMiddleware>();
     app.UseAuthorization();
 
     app.MapGet("/", () => Results.Redirect("/swagger")).ExcludeFromDescription().AllowAnonymous();
 
     app.MapAuthEndpoints();
-    app.MapSystemEndpoints(provider);
+    app.MapSystemEndpoints();
     app.MapPeopleHubEndpoints();
     app.MapHealthChecks("/health").AllowAnonymous();
     app.MapHealthChecks("/health/live", new HealthCheckOptions { Predicate = _ => false }).AllowAnonymous();

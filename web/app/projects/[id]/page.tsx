@@ -9,7 +9,6 @@ import { DataTable, type Column } from "@/components/data-table";
 import { useToast } from "@/components/toast";
 import { Button, Card, ErrorAlert, Field, PageHeader, Spinner, StatusBadge, inputClass } from "@/components/ui";
 import { api, type Project, type ProjectAssignment, type ProjectStatus } from "@/lib/api";
-import { isManagerOrAbove } from "@/lib/auth";
 import { fullName, usePaged, useQuery } from "@/lib/hooks";
 
 const STATUSES: ProjectStatus[] = ["Planned", "Active", "OnHold", "Completed", "Cancelled"];
@@ -102,8 +101,8 @@ function EditProject({ project, onSaved }: { project: Project; onSaved: () => vo
 export default function ProjectDetailPage() {
   const { id } = useParams<{ id: string }>();
   const toast = useToast();
-  const { role } = useAuth();
-  const canEdit = isManagerOrAbove(role);
+  const { can } = useAuth();
+  const canEdit = can("projects.manage");
   const fetchProject = useCallback(() => api.getProject(id), [id]);
   const project = useQuery(fetchProject);
   const employees = useQuery(api.listEmployees);

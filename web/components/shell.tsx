@@ -68,7 +68,7 @@ function UserMenu() {
 }
 
 export function AppShell({ children }: { children: ReactNode }) {
-  const { ready, authEnabled, session, role } = useAuth();
+  const { ready, authEnabled, session, can } = useAuth();
   const pathname = usePathname();
   const router = useRouter();
   const [collapsed, setCollapsed] = useState(false);
@@ -124,7 +124,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         <UserMenu />
       </header>
       <div className="flex min-h-0 flex-1 flex-col md:flex-row">
-        <Sidebar role={role} collapsed={collapsed} mobileOpen={mobileOpen} onNavigate={() => setMobileOpen(false)} />
+        <Sidebar can={can} collapsed={collapsed} mobileOpen={mobileOpen} onNavigate={() => setMobileOpen(false)} />
         <main className="min-w-0 flex-1 p-4 sm:p-8">{children}</main>
       </div>
     </div>

@@ -10,8 +10,10 @@ namespace PeopleHub.Data.Interceptors;
 
 /// <summary>
 /// Adds one AuditLog row per Added/Modified/Deleted entity to the same SaveChanges unit of work, so the audit
-/// rows commit or roll back together with the data. AuditLog and Notification are never audited. Concurrency
-/// tokens (xmin / row_version) and UpdatedAt are left out of the values; sensitive properties are redacted.
+/// rows commit or roll back together with the data. AuditLog and Notification are never audited, nor are
+/// Tenant/Permission (GlobalEntity - not tenant-scoped, so there is no TenantId to stamp the audit row with;
+/// see BuildRow). The row_version concurrency token and UpdatedAt are left out of the values; sensitive
+/// properties are redacted.
 /// </summary>
 public sealed class AuditSaveChangesInterceptor : SaveChangesInterceptor
 {
@@ -86,7 +88,7 @@ public sealed class AuditSaveChangesInterceptor : SaveChangesInterceptor
 
         List<EntityEntry> changed = context.ChangeTracker.Entries()
             .Where(e => e.State is EntityState.Added or EntityState.Modified or EntityState.Deleted)
-            .Where(e => e.Entity is not AuditLog and not Notification)
+            .Where(e => e.Entity is not AuditLog and not Notification and not Tenant and not Permission)
             .ToList();
         if (changed.Count == 0)
         {
@@ -162,6 +164,10 @@ public sealed class AuditSaveChangesInterceptor : SaveChangesInterceptor
 
         return new AuditLog
         {
+            // The audited entity is already tenant-stamped by the time it's Added (PeopleHubDbContext.
+            // ApplyAuditTimestamps runs before SaveChanges triggers this interceptor), so the audit row
+            // borrows it directly rather than reading the ambient tenant a second time.
+            TenantId = (entry.Entity as Entity)?.TenantId ?? Guid.Empty,
             ActorId = actorId,
             EntityName = entry.Metadata.ClrType.Name,
             EntityId = entityId,

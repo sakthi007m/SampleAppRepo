@@ -4,17 +4,17 @@ import { useState } from "react";
 import { useAuth } from "@/components/auth-provider";
 import { EmployeePanel, FinancePanel, HrPanel, ManagerPanel } from "@/components/dashboards";
 import { EmptyState, PageHeader } from "@/components/ui";
-import { isHrOrAdmin, isManagerOrAbove } from "@/lib/auth";
 
 type TabId = "hr" | "finance" | "manager" | "me";
 
 export default function DashboardPage() {
-  const { role, employeeId } = useAuth();
+  const { role, can, employeeId } = useAuth();
   const [chosen, setChosen] = useState<TabId | null>(null);
 
   const tabs: { id: TabId; label: string }[] = [];
-  if (isHrOrAdmin(role)) tabs.push({ id: "hr", label: "HR" }, { id: "finance", label: "Finance" });
-  if (isManagerOrAbove(role) && employeeId) tabs.push({ id: "manager", label: "My team" });
+  if (can("dashboards.hr.view")) tabs.push({ id: "hr", label: "HR" });
+  if (can("dashboards.finance.view")) tabs.push({ id: "finance", label: "Finance" });
+  if (can("timesheets.approve") && employeeId) tabs.push({ id: "manager", label: "My team" });
   if (employeeId) tabs.push({ id: "me", label: "My dashboard" });
 
   const active = tabs.find((t) => t.id === chosen)?.id ?? tabs[0]?.id;

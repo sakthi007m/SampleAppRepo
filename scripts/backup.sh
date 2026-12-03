@@ -1,21 +1,17 @@
 #!/usr/bin/env bash
 # Usage: scripts/backup.sh [output-file]
-# DB_PROVIDER (env or .env): Postgres (default) | SqlServer
-#   Postgres  -> pg_dump custom-format (.dump) from the compose postgres service.
-#   SqlServer -> BACKUP DATABASE (.bak, compressed, checksummed) from the compose sqlserver service.
+# BACKUP DATABASE (.bak, compressed, checksummed) from the compose sqlserver service.
 # BACKUP_RETENTION_DAYS (env or .env, default 14; 0 disables): after a successful backup, delete
-#   backups/peoplehub-*.dump and backups/peoplehub-*.bak files older than that many days.
+#   backups/peoplehub-*.bak files older than that many days.
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
 
-# Read DB_PROVIDER / MSSQL_DB from .env only if not already set in the environment.
+# Read MSSQL_DB / BACKUP_RETENTION_DAYS from .env only if not already set in the environment.
 read_env_file_value() {
   [ -f .env ] || return 0
   grep -E "^$1=" .env | tail -n 1 | cut -d= -f2- | tr -d '\r' || true
 }
-DB_PROVIDER="${DB_PROVIDER:-$(read_env_file_value DB_PROVIDER)}"
-DB_PROVIDER="${DB_PROVIDER:-Postgres}"
 MSSQL_DB="${MSSQL_DB:-$(read_env_file_value MSSQL_DB)}"
 MSSQL_DB="${MSSQL_DB:-peoplehub}"
 BACKUP_RETENTION_DAYS="${BACKUP_RETENTION_DAYS:-$(read_env_file_value BACKUP_RETENTION_DAYS)}"
@@ -25,28 +21,10 @@ if ! [[ "$BACKUP_RETENTION_DAYS" =~ ^[0-9]+$ ]]; then
   exit 2
 fi
 
-# Compose args select the provider profile.
-case "$DB_PROVIDER" in
-  Postgres) compose=(docker compose --profile postgres) ;;
-  SqlServer) compose=(docker compose --profile sqlserver) ;;
-  *) echo "Unsupported DB_PROVIDER '$DB_PROVIDER' (expected Postgres or SqlServer)" >&2; exit 2 ;;
-esac
+compose=(docker compose)
 
 mkdir -p backups
 stamp="$(date -u +%Y%m%dT%H%M%SZ)"
-
-backup_postgres() {
-  local out="${1:-backups/peoplehub-$stamp.dump}"
-
-  "${compose[@]}" exec -T postgres sh -c 'pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB" -Fc' > "$out"
-
-  if [ ! -s "$out" ]; then
-    echo "Backup failed: $out is empty" >&2
-    rm -f "$out"
-    exit 1
-  fi
-  echo "Backup written to $out"
-}
 
 backup_sqlserver() {
   local out="${1:-backups/peoplehub-$stamp.bak}"
@@ -88,12 +66,9 @@ prune_old_backups() {
   if [ "$BACKUP_RETENTION_DAYS" -eq 0 ]; then
     return 0
   fi
-  find backups -maxdepth 1 -type f \( -name 'peoplehub-*.dump' -o -name 'peoplehub-*.bak' \) \
+  find backups -maxdepth 1 -type f -name 'peoplehub-*.bak' \
     -mtime "+$BACKUP_RETENTION_DAYS" -print -delete | sed 's/^/Pruned old backup: /'
 }
 
-case "$DB_PROVIDER" in
-  Postgres) backup_postgres "$@" ;;
-  SqlServer) backup_sqlserver "$@" ;;
-esac
+backup_sqlserver "$@"
 prune_old_backups

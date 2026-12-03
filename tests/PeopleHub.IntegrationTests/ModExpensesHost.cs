@@ -43,7 +43,7 @@ public sealed class ModExpensesHost : IDisposable
         Channel = new ModRecordingChannel();
         _data = new TestData(fixture);
         var services = new ServiceCollection();
-        services.AddPeopleHubData(fixture.Provider, fixture.ConnectionString);
+        services.AddPeopleHubData(fixture.ConnectionString);
         services.AddExpensesModule(configure);
         services.AddPerformanceModule();
         services.AddSingleton<INotificationChannel>(Channel);

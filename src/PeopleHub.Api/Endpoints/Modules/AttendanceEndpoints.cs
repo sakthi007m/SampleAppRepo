@@ -4,6 +4,7 @@ using System.Text;
 using PeopleHub.Api.Auth;
 using PeopleHub.Data.Entities;
 using PeopleHub.Data.Modules.Attendance;
+using PeopleHub.Data.Modules.Identity;
 using PeopleHub.Data.Services;
 
 namespace PeopleHub.Api.Endpoints;
@@ -31,6 +32,17 @@ public sealed record HolidayBody(
     [property: Required] DateOnly Date,
     [property: Required, MinLength(1), MaxLength(200)] string Name,
     [property: MaxLength(100)] string? Location);
+
+public sealed record ShiftPatternBody(
+    [property: Required, MinLength(1), MaxLength(100)] string Name,
+    TimeOnly StartTime, TimeOnly EndTime,
+    [property: Range(0, 1440)] int GraceMinutes);
+
+public sealed record ShiftAssignmentBody(
+    [property: Required] Guid EmployeeId,
+    [property: Required] Guid ShiftPatternId,
+    [property: Required] DateOnly EffectiveFrom,
+    DateOnly? EffectiveTo);
 
 public static class AttendanceReviewer
 {
@@ -123,7 +135,7 @@ public static class AttendanceEndpoints
             .Produces<AttendanceDayDto>()
             .ProducesProblem(StatusCodes.Status400BadRequest)
             .ProducesProblem(StatusCodes.Status404NotFound)
-            .RequireAuthorization(PeopleHubPolicies.ManagerOrAbove);
+            .RequireAuthorization(PermissionCatalog.AttendanceManage);
 
         group.MapPost("/corrections", async (CorrectionRequestBody body, IAttendanceService service, CancellationToken ct) =>
             {
@@ -167,7 +179,7 @@ public static class AttendanceEndpoints
             .Produces<AttendanceCorrectionDto>()
             .ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status409Conflict)
-            .RequireAuthorization(PeopleHubPolicies.ManagerOrAbove);
+            .RequireAuthorization(PermissionCatalog.AttendanceManage);
 
         group.MapPost("/corrections/{id:guid}/reject", async (Guid id, CorrectionReviewBody body, HttpContext http, IAttendanceService service, CancellationToken ct) =>
             {
@@ -179,9 +191,10 @@ public static class AttendanceEndpoints
             .ProducesProblem(StatusCodes.Status400BadRequest)
             .ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status409Conflict)
-            .RequireAuthorization(PeopleHubPolicies.ManagerOrAbove);
+            .RequireAuthorization(PermissionCatalog.AttendanceManage);
 
         MapHolidays(app);
+        MapShifts(app);
 
         group.MapGet("/report", async (
                 DateOnly from, DateOnly to, Guid? departmentId, int? page, int? pageSize, string? format,
@@ -204,7 +217,7 @@ public static class AttendanceEndpoints
             .WithSummary("Attendance report for a date range (max 366 days), optional department filter; ?format=csv exports all rows")
             .Produces<PagedResponse<AttendanceReportRow>>()
             .ProducesProblem(StatusCodes.Status400BadRequest)
-            .RequireAuthorization(PeopleHubPolicies.ManagerOrAbove);
+            .RequireAuthorization(PermissionCatalog.AttendanceManage);
 
         return app;
     }
@@ -235,7 +248,7 @@ public static class AttendanceEndpoints
             .Produces<HolidayDto>(StatusCodes.Status201Created)
             .ProducesProblem(StatusCodes.Status400BadRequest)
             .ProducesProblem(StatusCodes.Status409Conflict)
-            .RequireAuthorization(PeopleHubPolicies.HrOrAdmin);
+            .RequireAuthorization(PermissionCatalog.HolidaysManage);
 
         holidays.MapPut("/{id:guid}", async (Guid id, HolidayBody body, IHolidayService service, CancellationToken ct) =>
             {
@@ -245,7 +258,7 @@ public static class AttendanceEndpoints
             .Produces<HolidayDto>()
             .ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status409Conflict)
-            .RequireAuthorization(PeopleHubPolicies.HrOrAdmin);
+            .RequireAuthorization(PermissionCatalog.HolidaysManage);
 
         holidays.MapDelete("/{id:guid}", async (Guid id, IHolidayService service, CancellationToken ct) =>
             {
@@ -254,7 +267,72 @@ public static class AttendanceEndpoints
             })
             .Produces(StatusCodes.Status204NoContent)
             .ProducesProblem(StatusCodes.Status404NotFound)
-            .RequireAuthorization(PeopleHubPolicies.HrOrAdmin);
+            .RequireAuthorization(PermissionCatalog.HolidaysManage);
+    }
+
+    private static void MapShifts(IEndpointRouteBuilder app)
+    {
+        RouteGroupBuilder patterns = app.MapGroup("/api/shift-patterns").WithTags("Shifts");
+
+        patterns.MapGet("/", async (IShiftService service, CancellationToken ct) =>
+                TypedResults.Ok(await service.ListPatternsAsync(ct)))
+            .WithSummary("List shift patterns")
+            .Produces<IReadOnlyList<ShiftPatternDto>>()
+            .RequireAuthorization(PeopleHubPolicies.Authenticated);
+
+        patterns.MapPost("/", async (ShiftPatternBody body, IShiftService service, CancellationToken ct) =>
+            {
+                EndpointSupport.Validate(body);
+                ShiftPatternDto created = await service.CreatePatternAsync(
+                    new ShiftPatternInput(body.Name, body.StartTime, body.EndTime, body.GraceMinutes), ct);
+                return Results.Created($"/api/shift-patterns/{created.Id}", created);
+            })
+            .WithSummary("Create a shift pattern")
+            .Produces<ShiftPatternDto>(StatusCodes.Status201Created)
+            .ProducesProblem(StatusCodes.Status400BadRequest)
+            .ProducesProblem(StatusCodes.Status409Conflict)
+            .RequireAuthorization(PermissionCatalog.AttendanceManage);
+
+        patterns.MapPut("/{id:guid}", async (Guid id, ShiftPatternBody body, IShiftService service, CancellationToken ct) =>
+            {
+                EndpointSupport.Validate(body);
+                return TypedResults.Ok(await service.UpdatePatternAsync(
+                    id, new ShiftPatternInput(body.Name, body.StartTime, body.EndTime, body.GraceMinutes), ct));
+            })
+            .Produces<ShiftPatternDto>()
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict)
+            .RequireAuthorization(PermissionCatalog.AttendanceManage);
+
+        patterns.MapDelete("/{id:guid}", async (Guid id, IShiftService service, CancellationToken ct) =>
+            {
+                await service.DeletePatternAsync(id, ct);
+                return Results.NoContent();
+            })
+            .Produces(StatusCodes.Status204NoContent)
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .RequireAuthorization(PermissionCatalog.AttendanceManage);
+
+        RouteGroupBuilder assignments = app.MapGroup("/api/shift-assignments").WithTags("Shifts");
+
+        assignments.MapGet("/", async (Guid employeeId, IShiftService service, CancellationToken ct) =>
+                TypedResults.Ok(await service.ListAssignmentsAsync(employeeId, ct)))
+            .WithSummary("List an employee's shift assignments")
+            .Produces<IReadOnlyList<ShiftAssignmentDto>>()
+            .RequireAuthorization(PeopleHubPolicies.Authenticated);
+
+        assignments.MapPost("/", async (ShiftAssignmentBody body, IShiftService service, CancellationToken ct) =>
+            {
+                EndpointSupport.Validate(body);
+                ShiftAssignmentDto created = await service.AssignAsync(
+                    new ShiftAssignmentInput(body.EmployeeId, body.ShiftPatternId, body.EffectiveFrom, body.EffectiveTo), ct);
+                return Results.Created($"/api/shift-assignments/{created.Id}", created);
+            })
+            .WithSummary("Assign an employee to a shift pattern for a date range")
+            .Produces<ShiftAssignmentDto>(StatusCodes.Status201Created)
+            .ProducesProblem(StatusCodes.Status400BadRequest)
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .RequireAuthorization(PermissionCatalog.AttendanceManage);
     }
 
     private static string ToCsv(IReadOnlyList<AttendanceReportRow> rows)

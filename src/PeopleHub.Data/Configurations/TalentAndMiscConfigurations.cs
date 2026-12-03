@@ -39,7 +39,7 @@ public sealed class CandidateConfiguration : IEntityTypeConfiguration<Candidate>
         builder.Property(x => x.ResumeUrl).HasMaxLength(2000);
         builder.Property(x => x.UpdatedAt).IsRequired();
 
-        builder.HasIndex(x => x.Email).IsUnique();
+        builder.HasIndex(x => new { x.TenantId, x.Email }).IsUnique();
     }
 }
 
@@ -90,7 +90,6 @@ public sealed class ExpenseConfiguration : IEntityTypeConfiguration<Expense>
     public void Configure(EntityTypeBuilder<Expense> builder)
     {
         builder.ConfigureBase();
-        builder.ConfigureVersion();
         builder.Property(x => x.Category).HasMaxLength(100).IsRequired();
         builder.Property(x => x.Description).HasMaxLength(1000);
         builder.Property(x => x.Amount).HasColumnType(SqlTypes.Money);
@@ -116,7 +115,6 @@ public sealed class AssetConfiguration : IEntityTypeConfiguration<Asset>
     public void Configure(EntityTypeBuilder<Asset> builder)
     {
         builder.ConfigureBase();
-        builder.ConfigureVersion();
         builder.Property(x => x.Tag).HasMaxLength(50).IsRequired();
         builder.Property(x => x.Name).HasMaxLength(200).IsRequired();
         builder.Property(x => x.Category).HasMaxLength(100);
@@ -125,7 +123,7 @@ public sealed class AssetConfiguration : IEntityTypeConfiguration<Asset>
         builder.Property(x => x.UpdatedAt).IsRequired();
         builder.StringEnum(x => x.Status);
 
-        builder.HasIndex(x => x.Tag).IsUnique();
+        builder.HasIndex(x => new { x.TenantId, x.Tag }).IsUnique();
         builder.HasIndex(x => x.Status);
 
         builder.ToTable(t => t.HasCheckConstraint("ck_assets_cost_nonnegative", "purchase_cost >= 0"));
@@ -163,7 +161,7 @@ public sealed class NotificationConfiguration : IEntityTypeConfiguration<Notific
         builder.Property(x => x.Type).HasMaxLength(100).IsRequired();
         builder.Property(x => x.Title).HasMaxLength(250).IsRequired();
         builder.Property(x => x.Message).HasMaxLength(2000);
-        builder.Property(x => x.Payload).HasColumnType(SqlTypes.Jsonb);
+        builder.Property(x => x.Payload).HasColumnType(SqlTypes.Json);
         builder.Property(x => x.UpdatedAt).IsRequired();
 
         builder.HasIndex(x => new { x.RecipientId, x.IsRead });
@@ -181,8 +179,8 @@ public sealed class AuditLogConfiguration : IEntityTypeConfiguration<AuditLog>
         builder.Property(x => x.EntityName).HasMaxLength(100).IsRequired();
         builder.Property(x => x.EntityId).HasMaxLength(100).IsRequired();
         builder.Property(x => x.Action).HasMaxLength(50).IsRequired();
-        builder.Property(x => x.OldValues).HasColumnType(SqlTypes.Jsonb);
-        builder.Property(x => x.NewValues).HasColumnType(SqlTypes.Jsonb);
+        builder.Property(x => x.OldValues).HasColumnType(SqlTypes.Json);
+        builder.Property(x => x.NewValues).HasColumnType(SqlTypes.Json);
 
         builder.HasIndex(x => x.CreatedAt);
         builder.HasIndex(x => new { x.EntityName, x.EntityId });

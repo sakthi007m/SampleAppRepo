@@ -73,11 +73,10 @@ public sealed class ReviewCycleConfiguration : IEntityTypeConfiguration<ReviewCy
     public void Configure(EntityTypeBuilder<ReviewCycle> builder)
     {
         builder.ConfigureBase();
-        builder.ConfigureVersion();
         builder.Property(x => x.Name).HasMaxLength(100).IsRequired();
         builder.Property(x => x.UpdatedAt).IsRequired();
 
-        builder.HasIndex(x => x.Name).IsUnique();
+        builder.HasIndex(x => new { x.TenantId, x.Name }).IsUnique();
 
         builder.ToTable(t => t.HasCheckConstraint("ck_review_cycles_dates",
             "period_end >= period_start AND self_assessment_due_on >= period_start AND manager_review_due_on >= self_assessment_due_on"));
@@ -130,7 +129,37 @@ public sealed class HolidayConfiguration : IEntityTypeConfiguration<Holiday>
         builder.Property(x => x.Location).HasMaxLength(100);
         builder.Property(x => x.UpdatedAt).IsRequired();
 
-        builder.HasIndex(x => x.Date).IsUnique();
+        builder.HasIndex(x => new { x.TenantId, x.Date }).IsUnique();
+    }
+}
+
+public sealed class ShiftPatternConfiguration : IEntityTypeConfiguration<ShiftPattern>
+{
+    public void Configure(EntityTypeBuilder<ShiftPattern> builder)
+    {
+        builder.ConfigureBase();
+        builder.Property(x => x.Name).HasMaxLength(100).IsRequired();
+        builder.Property(x => x.UpdatedAt).IsRequired();
+
+        builder.HasIndex(x => new { x.TenantId, x.Name }).IsUnique();
+        builder.ToTable(t => t.HasCheckConstraint("ck_shift_patterns_grace_nonnegative", "grace_minutes >= 0"));
+    }
+}
+
+public sealed class EmployeeShiftAssignmentConfiguration : IEntityTypeConfiguration<EmployeeShiftAssignment>
+{
+    public void Configure(EntityTypeBuilder<EmployeeShiftAssignment> builder)
+    {
+        builder.ConfigureBase();
+        builder.Property(x => x.UpdatedAt).IsRequired();
+
+        builder.HasIndex(x => new { x.EmployeeId, x.EffectiveFrom });
+
+        builder.ForeignKey<EmployeeShiftAssignment, Employee>(x => x.EmployeeId);
+        builder.ForeignKey<EmployeeShiftAssignment, ShiftPattern>(x => x.ShiftPatternId);
+
+        builder.ToTable(t => t.HasCheckConstraint(
+            "ck_employee_shift_assignments_dates", "effective_to IS NULL OR effective_to >= effective_from"));
     }
 }
 
@@ -182,6 +211,38 @@ public sealed class OnboardingTaskConfiguration : IEntityTypeConfiguration<Onboa
 
         builder.ForeignKey<OnboardingTask, OnboardingChecklist>(x => x.ChecklistId);
         builder.ForeignKey<OnboardingTask, Employee>(x => x.AssigneeId);
+    }
+}
+
+public sealed class OffboardingChecklistConfiguration : IEntityTypeConfiguration<OffboardingChecklist>
+{
+    public void Configure(EntityTypeBuilder<OffboardingChecklist> builder)
+    {
+        builder.ConfigureBase();
+        builder.Property(x => x.Title).HasMaxLength(200).IsRequired();
+        builder.Property(x => x.UpdatedAt).IsRequired();
+
+        builder.HasIndex(x => x.EmployeeId);
+
+        builder.ForeignKey<OffboardingChecklist, Employee>(x => x.EmployeeId);
+    }
+}
+
+public sealed class OffboardingTaskConfiguration : IEntityTypeConfiguration<OffboardingTask>
+{
+    public void Configure(EntityTypeBuilder<OffboardingTask> builder)
+    {
+        builder.ConfigureBase();
+        builder.Property(x => x.Title).HasMaxLength(250).IsRequired();
+        builder.Property(x => x.Description).HasMaxLength(2000);
+        builder.Property(x => x.UpdatedAt).IsRequired();
+        builder.StringEnum(x => x.Status);
+
+        builder.HasIndex(x => new { x.ChecklistId, x.Status });
+        builder.HasIndex(x => x.AssigneeId);
+
+        builder.ForeignKey<OffboardingTask, OffboardingChecklist>(x => x.ChecklistId);
+        builder.ForeignKey<OffboardingTask, Employee>(x => x.AssigneeId);
     }
 }
 

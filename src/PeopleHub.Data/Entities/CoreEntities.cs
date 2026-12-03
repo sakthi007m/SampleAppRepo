@@ -26,7 +26,6 @@ public class Employee : AuditableEntity, IVersioned
     public Guid DepartmentId { get; set; }
     public Guid DesignationId { get; set; }
     public Guid? ManagerId { get; set; }
-    public uint Version { get; set; }
 }
 
 public class AttendanceRecord : AuditableEntity
